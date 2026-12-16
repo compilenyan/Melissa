@@ -11,6 +11,7 @@
 #include "MelissaAudioEngine.h"
 #include "MelissaExporter.h"
 #include "signalsmith-stretch.h"
+#include <cmath>
 
 using namespace juce;
 
@@ -127,7 +128,7 @@ void MelissaExporter::exportToFile()
         const double playbackRate = fsConvPitch * input->speed / 100.0;
         signalsmith::stretch::SignalsmithStretch<float> stretch;
         stretch.presetDefault(kNumChannels, outputSampleRate);
-        stretch.setTransposeSemitones(input->pitch);
+        stretch.setTransposeSemitones(input->pitch + 12.f * std::log2(fsConvPitch)); // SR-ratio pitch compensation
         double outputAccumulator = 0.0;
         
         const auto startIndex = input->startSampleIndex - input->fadeInNumSamples;

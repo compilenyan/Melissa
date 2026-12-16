@@ -481,10 +481,15 @@ void MelissaAudioEngine::resetProcessedBuffer()
     sampleIndexStretcher_->setSpeed(processingSpeed_);
     stretchInputAccumulator_ = 0.0;
 
-    // Configure for the output sample rate; pitch shift is a pure transpose
-    // (sample-rate conversion is already in the input/output frame ratio).
+    // Configure for the output sample rate. The input/output frame ratio
+    // carries the sample-rate conversion for duration, but the stretcher
+    // interprets input samples at the output rate, so pitch must also be
+    // compensated by the SR ratio (as the original SoundTouch code did with
+    // setPitch(fsConvPitch * ...)). Without this, a 44.1kHz file played at
+    // 48kHz sounds ~1.5 semitones sharp even at Original pitch.
     stretch_->presetDefault(2, static_cast<float>(outputSampleRate_));
-    stretch_->setTransposeSemitones(semitone_);
+    const float fsConvPitch = static_cast<float>(originalSampleRate_) / outputSampleRate_;
+    stretch_->setTransposeSemitones(semitone_ + 12.f * std::log2(fsConvPitch));
 
     processedBufferQue_.clear();
     timeQue_.clear();
