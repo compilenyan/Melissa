@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		89D61EC628F65A98B4B8F71C /* MelissaBeepGenerator.cpp */ = {isa = PBXBuildFile; fileRef = 077A765A18B4BC1985F3BB5A; };
+		016ED3095C436ADE655B7C09 /* MelissaExportManager.cpp */ = {isa = PBXBuildFile; fileRef = 50EDBEEA46F88172AEE76EBA; };
+		4787108D69E42E547556D808 /* MelissaExporter.cpp */ = {isa = PBXBuildFile; fileRef = A87F4E1955EA44AF58733AEC; };
+		A23FCC656B0686904F1BE4DE /* MelissaExportComponent.cpp */ = {isa = PBXBuildFile; fileRef = F4524F82A13E6491E665B7F4; };
 		04CBF2C196788D5033BCF12C /* Foundation.framework */ = {isa = PBXBuildFile; fileRef = 671FFD03715ADE9F279A444B; };
 		075D7C914F4DF05DC4E9C3F3 /* InterpolateShannon.cpp */ = {isa = PBXBuildFile; fileRef = 85198D9BE8D259C3B08E6F41; };
 		0B30FC6CA34EF3E6CDDF202B /* MelissaBPMDetector.cpp */ = {isa = PBXBuildFile; fileRef = FB2185E7D5ED602C1F69EFE2; };
@@ -84,6 +88,10 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		077A765A18B4BC1985F3BB5A /* MelissaBeepGenerator.cpp */ /* MelissaBeepGenerator.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = MelissaBeepGenerator.cpp; path = ../../../Source/Audio/MelissaBeepGenerator.cpp; sourceTree = SOURCE_ROOT; };
+		50EDBEEA46F88172AEE76EBA /* MelissaExportManager.cpp */ /* MelissaExportManager.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = MelissaExportManager.cpp; path = ../../../Source/MelissaExportManager.cpp; sourceTree = SOURCE_ROOT; };
+		A87F4E1955EA44AF58733AEC /* MelissaExporter.cpp */ /* MelissaExporter.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = MelissaExporter.cpp; path = ../../../Source/MelissaExporter.cpp; sourceTree = SOURCE_ROOT; };
+		F4524F82A13E6491E665B7F4 /* MelissaExportComponent.cpp */ /* MelissaExportComponent.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = MelissaExportComponent.cpp; path = ../../../Source/UI/MelissaExportComponent.cpp; sourceTree = SOURCE_ROOT; };
 		01939B210C87D3B69829D7C2 /* MelissaLoopRangeComponent.h */ /* MelissaLoopRangeComponent.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = MelissaLoopRangeComponent.h; path = ../../../Source/UI/MelissaLoopRangeComponent.h; sourceTree = SOURCE_ROOT; };
 		01DB4ECD33FAEA5EB33B3EAE /* MelissaIncDecButton.h */ /* MelissaIncDecButton.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = MelissaIncDecButton.h; path = ../../../Source/UI/MelissaIncDecButton.h; sourceTree = SOURCE_ROOT; };
 		0249BA535092C57F047E6C28 /* MelissaPracticeTableListBox.h */ /* MelissaPracticeTableListBox.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = MelissaPracticeTableListBox.h; path = ../../../Source/UI/MelissaPracticeTableListBox.h; sourceTree = SOURCE_ROOT; };
@@ -657,6 +665,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				89D61EC628F65A98B4B8F71C /* MelissaBeepGenerator.cpp */,
+				016ED3095C436ADE655B7C09 /* MelissaExportManager.cpp */,
+				4787108D69E42E547556D808 /* MelissaExporter.cpp */,
+				A23FCC656B0686904F1BE4DE /* MelissaExportComponent.cpp */,
 				E83E52C21959AB217DA00237,
 				E8902BCAA320F4EDE9F0D680,
 				F2D8693709479DA3FB30D6DA,
@@ -817,7 +829,7 @@
 				INSTALL_PATH = "$(HOME)/Applications";
 				MACOSX_DEPLOYMENT_TARGET = 10.13;
 				MTL_HEADER_SEARCH_PATHS = "$(SRCROOT)/../../JuceLibraryCode $(HOME)/Develop/JUCE/modules $(SRCROOT)/../../../Submodule/soundtouch/include $(SRCROOT)/../../../Submodule/soundtouch/source/SoundTouch $(SRCROOT)/../../../Submodule/json/single_include $(SRCROOT)/../../../Source $(SRCROOT)/../../../Source/Audio $(SRCROOT)/../../../Source/Audio/soundtouch $(SRCROOT)/../../../Source/UI";
-				OTHER_LDFLAGS = "-weak_framework Metal -weak_framework MetalKit";
+				OTHER_LDFLAGS = "-weak_framework Metal -weak_framework MetalKit -framework Security";
 				PRODUCT_BUNDLE_IDENTIFIER = com.melissa-audio.melissa-lite;
 				PRODUCT_NAME = "Melissa Lite";
 				USE_HEADERMAP = YES;
@@ -875,7 +887,7 @@
 				LLVM_LTO = YES;
 				MACOSX_DEPLOYMENT_TARGET = 10.13;
 				MTL_HEADER_SEARCH_PATHS = "$(SRCROOT)/../../JuceLibraryCode $(HOME)/Develop/JUCE/modules $(SRCROOT)/../../../Submodule/soundtouch/include $(SRCROOT)/../../../Submodule/soundtouch/source/SoundTouch $(SRCROOT)/../../../Submodule/json/single_include $(SRCROOT)/../../../Source $(SRCROOT)/../../../Source/Audio $(SRCROOT)/../../../Source/Audio/soundtouch $(SRCROOT)/../../../Source/UI";
-				OTHER_LDFLAGS = "-weak_framework Metal -weak_framework MetalKit";
+				OTHER_LDFLAGS = "-weak_framework Metal -weak_framework MetalKit -framework Security";
 				PRODUCT_BUNDLE_IDENTIFIER = com.melissa-audio.melissa-lite;
 				PRODUCT_NAME = "Melissa Lite";
 				USE_HEADERMAP = YES;
