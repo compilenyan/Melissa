@@ -42,13 +42,13 @@ git submodule update --init
 
 
 ## Libraries
-- [JUCE](https://juce.com) 
-- [SoundTouch](https://www.surina.net/soundtouch/)
-- [spleeterpp](https://github.com/gvne/spleeterpp)
-- [speet](https://github.com/gvne/spleet)
+改造版（Lite構成）で使用しているライブラリです。
+- [JUCE](https://juce.com)
+- [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch)（時間伸縮・ピッチシフト）
+- [SoundTouch](https://www.surina.net/soundtouch/)（BPM検出のみ）
 - [nlohmann/json](https://github.com/nlohmann/json)
-- [TensorFlow for C](https://www.tensorflow.org/install/)　
-- [Eigen](https://eigen.tuxfamily.org/index.php?title=Main_Page)
+
+※ 本家で音源分離に使う spleeterpp / spleet / TensorFlow for C / Eigen は、Lite構成のため改造版では使用していません。
 
 ## License
 [LGPL-2.1 (c) 2024 Masaki Ono](LICENSE)
