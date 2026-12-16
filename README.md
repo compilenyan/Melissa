@@ -24,13 +24,6 @@
 <div align="center"> Official site
 <a href="https://mosynthkey.github.io/Melissa/index_en.html">English</a> / <a href="https://mosynthkey.github.io/Melissa/index.html">日本語</a></div>
 
-## Downloads
-### macOS
-- [Version 3.2.0](https://github.com/mosynthkey/Melissa/releases/download/v3.2.0/Melissa_3_2_0.dmg)
-
-### Windows
-- [Version 3.2.0 (64bit)](https://github.com/mosynthkey/Melissa/releases/download/v3.2.0/Melissa_3.2.0_64.zip)
-
 ## Manual
 - [English](https://github.com/mosynthkey/Melissa/wiki/Manual-(English))
 - [日本語](https://github.com/mosynthkey/Melissa/wiki/Manual-(Japanese))
