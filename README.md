@@ -1,3 +1,21 @@
+# Melissa Lite 改造版（非公式フォーク）
+
+> **これは [mosynthkey/Melissa](https://github.com/mosynthkey/Melissa) v3.2.0 Lite をベースにした非公式フォーク改造版です。** 本家とは関係ありません。耳コピ練習用に、以下の改造を加えています。
+>
+> - 再生速度の下限を 20% → **5%** に変更（プリセット 5/10/15/25/30% 追加）
+> - 時間伸縮エンジンを SoundTouch から **Signalsmith Stretch**（位相ボコーダ方式）に差し替え（低速再生時の周期的な途切れ解消、エクスポート側も同様）
+> - **12バンド・グラフィックEQ（±20dB）**＋ソフトクリッピング＋「リセット」ボタン＋プリセット（内蔵6種＋名前付け自前登録）
+> - 波形ズーム（`g` 縮小 / `h` 拡大、トラックパッドのピンチ・2本指スクロール対応）
+> - レイアウト変更（Song/Metronome/Mixer セクション削除、Pitch 移設、下段左2段・右EQ縦長）
+> - 設定ファイルを本家と分離（`~/Library/Application Support/MelissaMod/Settings.json`）
+> - macOS Catalina (10.15) 以降・Intel (x86_64) 対応
+>
+> ダウンロードは [Releases](https://github.com/luvlikepop/Melissa/releases/tag/melissa-mod-v1) から。未署名アプリのため、初回起動は右クリック→「開く」で起動してください。
+>
+> 以下は本家 Melissa の README です（出典: mosynthkey/Melissa）。
+
+---
+
 <h1 align="center">A music player for musical instrument practice<br>for macOS and Windows</h1>
 
 ![uiimage](docs/images/screenshot.png)

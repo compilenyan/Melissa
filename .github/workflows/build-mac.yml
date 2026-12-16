@@ -4,6 +4,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main, master, melissa-mod]
+    paths-ignore:
+      - 'README.md'
+      - 'docs/**'
 
 jobs:
   build:
