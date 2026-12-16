@@ -41,9 +41,6 @@ git submodule update --init
 5. Create and open an Xcode project file on Projucer
 
 
-## Contact
-[Twitter](https://twitter.com/Melissa__Player)
-
 ## Libraries
 - [JUCE](https://juce.com) 
 - [SoundTouch](https://www.surina.net/soundtouch/)
