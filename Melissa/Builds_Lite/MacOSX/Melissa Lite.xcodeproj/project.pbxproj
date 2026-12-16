@@ -830,7 +830,7 @@
 				MACOSX_DEPLOYMENT_TARGET = 10.13;
 				MTL_HEADER_SEARCH_PATHS = "$(SRCROOT)/../../JuceLibraryCode $(HOME)/Develop/JUCE/modules $(SRCROOT)/../../../Submodule/soundtouch/include $(SRCROOT)/../../../Submodule/soundtouch/source/SoundTouch $(SRCROOT)/../../../Submodule/json/single_include $(SRCROOT)/../../../Source $(SRCROOT)/../../../Source/Audio $(SRCROOT)/../../../Source/Audio/soundtouch $(SRCROOT)/../../../Source/UI";
 				OTHER_LDFLAGS = "-weak_framework Metal -weak_framework MetalKit -framework Security";
-				PRODUCT_BUNDLE_IDENTIFIER = com.melissa-audio.melissa-lite;
+				PRODUCT_BUNDLE_IDENTIFIER = com.melissa-audio.melissa-lite-mod;
 				PRODUCT_NAME = "Melissa Lite";
 				USE_HEADERMAP = YES;
 				VALIDATE_WORKSPACE_SKIPPED_SDK_FRAMEWORKS = OpenGL;
@@ -888,7 +888,7 @@
 				MACOSX_DEPLOYMENT_TARGET = 10.13;
 				MTL_HEADER_SEARCH_PATHS = "$(SRCROOT)/../../JuceLibraryCode $(HOME)/Develop/JUCE/modules $(SRCROOT)/../../../Submodule/soundtouch/include $(SRCROOT)/../../../Submodule/soundtouch/source/SoundTouch $(SRCROOT)/../../../Submodule/json/single_include $(SRCROOT)/../../../Source $(SRCROOT)/../../../Source/Audio $(SRCROOT)/../../../Source/Audio/soundtouch $(SRCROOT)/../../../Source/UI";
 				OTHER_LDFLAGS = "-weak_framework Metal -weak_framework MetalKit -framework Security";
-				PRODUCT_BUNDLE_IDENTIFIER = com.melissa-audio.melissa-lite;
+				PRODUCT_BUNDLE_IDENTIFIER = com.melissa-audio.melissa-lite-mod;
 				PRODUCT_NAME = "Melissa Lite";
 				USE_HEADERMAP = YES;
 				VALIDATE_WORKSPACE_SKIPPED_SDK_FRAMEWORKS = OpenGL;

@@ -144,7 +144,9 @@ nextFileNameShown_(false), shouldExit_(false), isLangJapanese_(false), requested
     dataSource_->addListener(this);
     
     // load setting file
-    settingsDir_ = (File::getSpecialLocation(File::userApplicationDataDirectory).getChildFile("Melissa"));
+    // Mod build: keep settings separate from the stock Melissa
+    // (~/Library/Application Support/MelissaMod/Settings.json).
+    settingsDir_ = (File::getSpecialLocation(File::userApplicationDataDirectory).getChildFile("MelissaMod"));
     if (!(settingsDir_.exists() && settingsDir_.isDirectory())) settingsDir_.createDirectory();
     
     bool isFirstLaunch = false;
