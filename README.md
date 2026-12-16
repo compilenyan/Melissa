@@ -16,7 +16,7 @@
 
 ---
 
-<h1 align="center">A music player for musical instrument practice<br>for macOS and Windows</h1>
+<h1 align="center">A music player for musical instrument practice<br>for macOS</h1>
 
 ![uiimage](docs/images/screenshot.png)
 
@@ -25,6 +25,7 @@
 <a href="https://mosynthkey.github.io/Melissa/index_en.html">English</a> / <a href="https://mosynthkey.github.io/Melissa/index.html">日本語</a></div>
 
 ## Manual
+本家 Melissa のマニュアルです。改造版で追加・変更した機能（速度5%、12バンドEQ、波形ズーム等）は含まれていません。
 - [English](https://github.com/mosynthkey/Melissa/wiki/Manual-(English))
 - [日本語](https://github.com/mosynthkey/Melissa/wiki/Manual-(Japanese))
 
@@ -32,16 +33,13 @@
 1. Get [Projucer](https://juce.com/discover/projucer).
 2. Download and extract libtensorflow 2.8.0 to [ThirdParty](ThirdParty)
 - [macOS](https://drive.google.com/file/d/1RoUstBT632f8aIB4R3E0IlsGUU6H3IvA/view?usp=share_link)
-- [Windows](https://storage.googleapis.com/tensorflow/libtensorflow/libtensorflow%2Dcpu%2Dwindows%2Dx86_64%2D2.8.0.zip)
 3. Install submodules
 ```
 git submodule update --init
 ```
 4. Open [Melissa/Melissa.jucer](Melissa/Melissa.jucer) with Projucer
-5. Create and open a Xcode project file or Visual Studio solution on Projucer
+5. Create and open an Xcode project file on Projucer
 
-To build on Windows, please get ASIO driver or disable ASIO from Projucer.
-See [this](ThirdParty/asio/how%20to%20get%20asio%20sdk.md) for the detail.
 
 ## Contact
 [Twitter](https://twitter.com/Melissa__Player)
