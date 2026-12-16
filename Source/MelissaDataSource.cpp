@@ -5,6 +5,8 @@
 //  Copyright(c) 2020 Masaki Ono
 //
 
+#include <cassert>
+
 #include "AppConfig.h"
 #include "MelissaDataSource.h"
 #include "MelissaDefinitions.h"
