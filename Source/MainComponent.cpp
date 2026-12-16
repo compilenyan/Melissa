@@ -108,38 +108,6 @@ public:
 };
 #endif
 
-class MainComponent::QIconComponent : public Component
-{
-public:
-    QIconComponent(float ratio = 0.2f) : ratio_(ratio) {}
-    
-    void paint(Graphics& g)
-    {
-        const auto lineWidth = 2.f;
-        const auto w = getWidth();
-        const auto h = getHeight();
-        const int sinStartX = w * (1 - ratio_) / 2;
-        const int sinWidth = w * ratio_;
-        
-        Path path;
-        path.startNewSubPath(0, h - lineWidth / 2);
-        path.lineTo(sinStartX, h - lineWidth / 2);
-        for (float rad = 0; rad < 2 * M_PI; rad += 0.01f)
-        {
-            auto x = sinStartX + rad / (2 * M_PI) * sinWidth;
-            auto y = (1.f + cos(rad)) / 2.f * (h - lineWidth) + lineWidth / 2;
-            path.lineTo(x, y);
-        }
-        path.lineTo(w, h - lineWidth / 2);
-        
-        g.setColour(MelissaUISettings::getTextColour(0.4f));
-        g.strokePath (path, juce::PathStrokeType(lineWidth));
-    }
-    
-private:
-    float ratio_;
-};
-
 class MainComponent::RoundedComponent : public Component
 {
 public:
@@ -318,6 +286,7 @@ MainComponent::~MainComponent()
     volumeBalanceSlider_->setLookAndFeel(nullptr);
     metronomeOnOffButton_->setLookAndFeel(nullptr);
     eqSwitchButton_->setLookAndFeel(nullptr);
+    eqResetButton_->setLookAndFeel(nullptr);
 #if defined(ENABLE_SPEED_TRAINING)
     speedModeBasicToggleButton_->setLookAndFeel(nullptr);
     speedModeTrainingToggleButton_->setLookAndFeel(nullptr);
@@ -536,6 +505,10 @@ void MainComponent::createUI()
         
         markerMemoComponent_ = make_unique<MelissaMarkerMemoComponent>();
         markerMemoComponent_->setMarkerListener(this);
+        waveformComponent_->onViewRangeChanged_ = [this](float startRatio, float spanRatio)
+        {
+            markerMemoComponent_->setViewRange(startRatio, spanRatio);
+        };
         markerMemoComponent_->setFont(dataSource_->getFont(MelissaDataSource::Global::kFontSize_Main));
         componentToAdd->addAndMakeVisible(markerMemoComponent_.get());
         
@@ -549,7 +522,7 @@ void MainComponent::createUI()
         
         String sectionTitles[kNumOfSections] =
         {
-            "Song",
+            "Pitch",
             "Loop",
             "Speed",
             "Metronome",
@@ -559,7 +532,16 @@ void MainComponent::createUI()
         for (size_t sectionIndex = 0; sectionIndex < kNumOfSections; ++sectionIndex)
         {
             auto s = std::make_unique<MelissaSectionComponent>(sectionTitles[sectionIndex]);
-            componentToAdd->addAndMakeVisible(s.get());
+            // Mod layout v7: Metronome and Mixer sections are removed
+            // (their controls stay created but hidden on desktop).
+            if (isDesktop && (sectionIndex == kSection_Metronome || sectionIndex == kSection_Mixer))
+            {
+                componentToAdd->addChildComponent(s.get());
+            }
+            else
+            {
+                componentToAdd->addAndMakeVisible(s.get());
+            }
             sectionComponents_[sectionIndex] = std::move(s);
         }
     }
@@ -585,7 +567,14 @@ void MainComponent::createUI()
         
         // Stem Button
         stemControlComponent_ = make_unique<MelissaStemControlComponent>();
-        componentToAdd->addAndMakeVisible(stemControlComponent_.get());
+        if (isDesktop)
+        {
+            componentToAdd->addChildComponent(stemControlComponent_.get());
+        }
+        else
+        {
+            componentToAdd->addAndMakeVisible(stemControlComponent_.get());
+        }
     }
     
     {
@@ -916,66 +905,55 @@ void MainComponent::createUI()
         };
         componentToAdd->addAndMakeVisible(eqSwitchButton_.get());
         
+        eqResetButton_ = std::make_unique<TextButton>();
+        eqResetButton_->setButtonText(CharPointer_UTF8("\xe3\x83\xaa\xe3\x82\xbb\xe3\x83\x83\xe3\x83\x88")); // Reset
+        eqResetButton_->setTooltip(TRANS("eq_reset"));
+        eqResetButton_->setLookAndFeel(&simpleTextButtonLaf_);
+        eqResetButton_->onClick = [this]()
+        {
+            for (size_t bandIndex = 0; bandIndex < kNumOfEqBands; ++bandIndex)
+            {
+                model_->setEqGain(bandIndex, 0.f);
+            }
+        };
+        componentToAdd->addAndMakeVisible(eqResetButton_.get());
+
         for (size_t bandIndex = 0; bandIndex < kNumOfEqBands; ++bandIndex)
         {
-            auto freqKnob = std::make_unique<Slider>();
-            freqKnob->setTooltip(TRANS("eq_freq"));
-            freqKnob->setSliderStyle(Slider::RotaryVerticalDrag);
-            freqKnob->setTextBoxStyle(Slider::NoTextBox, true, 0, 0);
-            freqKnob->setRange(0.f, 1.f);
-            freqKnob->onValueChange = [&, bandIndex]()
+            auto gainSlider = std::make_unique<Slider>();
+            gainSlider->setTooltip(TRANS("eq_gain"));
+            gainSlider->setSliderStyle(Slider::LinearVertical);
+            gainSlider->setTextBoxStyle(Slider::NoTextBox, true, 0, 0);
+            gainSlider->setRange(kEqGainMin, kEqGainMax, 0.5);
+            gainSlider->setNumDecimalPlacesToDisplay(1);
+            gainSlider->setDoubleClickReturnValue(true, 0.0);
+            gainSlider->setPopupDisplayEnabled(true, this, nullptr);
+            gainSlider->setTextValueSuffix(" dB");
+            gainSlider->onValueChange = [&, bandIndex]()
             {
-                auto value = eqFreqKnobs_[bandIndex]->getValue();
-                model_->setEqFreq(0, 20 * std::pow(1000, value));
+                auto value = eqGainSliders_[bandIndex]->getValue();
+                model_->setEqGain(bandIndex, static_cast<float>(value));
             };
-            componentToAdd->addAndMakeVisible(freqKnob.get());
-            eqFreqKnobs_[bandIndex] = std::move(freqKnob);
-            
-            auto qKnob = std::make_unique<Slider>();
-            qKnob->setTooltip(TRANS("eq_q"));
-            qKnob->setSliderStyle(Slider::RotaryVerticalDrag);
-            qKnob->setTextBoxStyle(Slider::NoTextBox, true, 0, 0);
-            qKnob->setRange(kEqQMin, kEqQMax);
-            qKnob->onValueChange = [&, bandIndex]()
-            {
-                auto value = eqQKnobs_[bandIndex]->getValue();
-                model_->setEqQ(0, value);
-            };
-            componentToAdd->addAndMakeVisible(qKnob.get());
-            eqQKnobs_[bandIndex] = std::move(qKnob);
-            
-            auto gainKnob = std::make_unique<Slider>();
-            gainKnob->setTooltip(TRANS("eq_gain"));
-            gainKnob->setSliderStyle(Slider::RotaryVerticalDrag);
-            gainKnob->setTextBoxStyle(Slider::NoTextBox, true, 0, 0);
-            gainKnob->setRange(kEqGainMin, kEqGainMax);
-            gainKnob->onValueChange = [&, bandIndex]()
-            {
-                auto value = eqGainKnobs_[bandIndex]->getValue();
-                model_->setEqGain(0, value);
-            };
-            componentToAdd->addAndMakeVisible(gainKnob.get());
-            eqGainKnobs_[bandIndex] = std::move(gainKnob);
-        }
-        
-        constexpr int numOfControls = 3;
-        const static String labelTitles[] = { "Freq", "Gain", "Q" };
-        for (size_t labelIndex = 0; labelIndex < kNumOfEqBands * numOfControls; ++labelIndex)
-        {
-            auto l = std::make_unique<Label>();
-            l->setFont(dataSource_->getFont(MelissaDataSource::Global::kFontSize_Sub));
-            l->setText(labelTitles[labelIndex % numOfControls], dontSendNotification);
-            l->setJustificationType(Justification::centred);
-            l->setColour(Label::textColourId, MelissaUISettings::getTextColour());
-            l->toBack();
-            componentToAdd->addAndMakeVisible(l.get());
-            knobLabels_[labelIndex] = std::move(l);
-        }
-        
-        for (size_t qIconIndex = 0; qIconIndex < 2; ++qIconIndex)
-        {
-            qIconComponents_[qIconIndex] = std::make_unique<QIconComponent>(0.25 + 0.5 * qIconIndex);
-            componentToAdd->addAndMakeVisible(qIconComponents_[qIconIndex].get());
+            componentToAdd->addAndMakeVisible(gainSlider.get());
+            eqGainSliders_[bandIndex] = std::move(gainSlider);
+
+            auto gainLabel = std::make_unique<Label>();
+            gainLabel->setFont(dataSource_->getFont(MelissaDataSource::Global::kFontSize_Small));
+            gainLabel->setText("+0", dontSendNotification);
+            gainLabel->setJustificationType(Justification::centred);
+            gainLabel->setColour(Label::textColourId, MelissaUISettings::getTextColour());
+            gainLabel->setInterceptsMouseClicks(false, false);
+            componentToAdd->addAndMakeVisible(gainLabel.get());
+            eqGainLabels_[bandIndex] = std::move(gainLabel);
+
+            auto freqLabel = std::make_unique<Label>();
+            freqLabel->setFont(dataSource_->getFont(MelissaDataSource::Global::kFontSize_Small));
+            freqLabel->setText(graphicEqFreqLabels[bandIndex], dontSendNotification);
+            freqLabel->setJustificationType(Justification::centred);
+            freqLabel->setColour(Label::textColourId, MelissaUISettings::getTextColour());
+            freqLabel->setInterceptsMouseClicks(false, false);
+            componentToAdd->addAndMakeVisible(freqLabel.get());
+            eqFreqLabels_[bandIndex] = std::move(freqLabel);
         }
     }
     
@@ -1166,7 +1144,7 @@ void MainComponent::createUI()
     labelInfo_[kLabel_MetronomeAccent]  = { "Accent",          accentButton_.get() };
     labelInfo_[kLabel_MusicVolume]      = { "Music",           musicVolumeSlider_.get() };
     labelInfo_[kLabel_MetronomeVolume]  = { "Metronome",       metronomeVolumeSlider_.get() };
-    labelInfo_[kLabel_Pitch]            = { "Pitch",           pitchButton_.get() };
+    labelInfo_[kLabel_Pitch]            = { "",                pitchButton_.get() };
     labelInfo_[kLabel_OutputMode]       = { "Output",          outputModeComboBox_.get() };
     labelInfo_[kLabel_ATime]            = { "Start",           aButton_.get() };
     labelInfo_[kLabel_BTime]            = { "End",             bButton_.get() };
@@ -1556,25 +1534,20 @@ void MainComponent::resized_Desktop()
     waveformComponent_->setBounds(30, headerComponent_->getBottom() + 40, getWidth() - 30 * 2, 160);
     markerMemoComponent_->setBounds(waveformComponent_->getX() + kOffset, waveformComponent_->getY() - 36, waveformComponent_->getWidth() - kOffset * 2, 30);
     
-    controlComponent_->setBounds(0, waveformComponent_->getBottom() + 10, getWidth(), 230);
+    controlComponent_->setBounds(0, waveformComponent_->getBottom() + 10, getWidth(), 120);
     
     int y = controlComponent_->getY() + 10;
     
     const int sectionMarginX = 10;
     const int sectionMarginY = 10;
     const int totalSectionWidth = getWidth() - sectionMarginX * 4;
-#ifdef MELISSA_USE_SPLEETER
-    const int songWidth  = totalSectionWidth * 0.35;
-    const int loopWidth  = totalSectionWidth * 0.25;
-    const int speedWidth = totalSectionWidth * 0.4;
-#else
-    const int songWidth  = totalSectionWidth * 0.3;
-    const int loopWidth  = totalSectionWidth * 0.3;
-    const int speedWidth = totalSectionWidth * 0.4;
-#endif
-    const int metronomeWidth = songWidth;
-    const int eqWidth        = loopWidth;
-    const int mixerWidth     = speedWidth;
+    // Mod layout v7, row 1: Pitch / Loop / Speed
+    const int songWidth  = totalSectionWidth * 0.22;
+    const int loopWidth  = totalSectionWidth * 0.33;
+    const int speedWidth = totalSectionWidth - songWidth - loopWidth;
+    const int metronomeWidth = 0;
+    const int eqWidth        = 0;
+    const int mixerWidth     = 0;
     constexpr int controlHeight = 30;
     constexpr int controlAWidthMin = 120; // incDecButton etc..
     constexpr int controlBWidthMin = controlAWidthMin + 20;
@@ -1589,10 +1562,8 @@ void MainComponent::resized_Desktop()
         
         const int y = 30 + (section->getHeight() - 30) / 2 - controlHeight / 2 + 14;
         
-        pitchButton_->setBounds(isFullVersion ? 10 : ((section->getWidth() - pitchWidth) / 2), y, pitchWidth, controlHeight);
-        
-        const int stemControlWidth = songWidth - 10 * 3 - pitchButton_->getWidth();
-        stemControlComponent_->setBounds(pitchButton_->getRight() + 10, y - controlHeight, stemControlWidth, controlHeight * 2);
+        pitchButton_->setBounds((section->getWidth() - pitchWidth) / 2, y, pitchWidth, controlHeight);
+        stemControlComponent_->setBounds(0, 0, 0, 0);
     }
     
     // Loop
@@ -1659,81 +1630,46 @@ void MainComponent::resized_Desktop()
 #endif
     }
     
-    y = sectionComponents_[kSection_Song]->getBottom() + sectionMarginY;
-    
-    // Metronome
-    {
-        auto section = sectionComponents_[kSection_Metronome].get();
-        section->setBounds(10, y, metronomeWidth, 100);
-        
-        const int totalControlWidth = (section->getWidth() - 10 - 10 - 10 - 10);
-        const int bpmAccentPosButtonWidth = totalControlWidth / (7 + 5 + 7) * 7;
-        const int accentButtonWidth = totalControlWidth / (7 + 5 + 7) * 5;
-        const int y = 30 + (section->getHeight() - 30) / 2 - controlHeight / 2 + 14;
-        
-        metronomeOnOffButton_->setBounds(10, 5, 40, 20);
-        
-        bpmButton_->setBounds(10, y, bpmAccentPosButtonWidth, controlHeight);
-        accentButton_->setBounds((section->getWidth() - accentButtonWidth) / 2, y, accentButtonWidth, controlHeight);
-        accentPositionButton_->setBounds(section->getWidth() - bpmAccentPosButtonWidth - 10, y, bpmAccentPosButtonWidth, controlHeight);
-    }
-    
-    // EQ
-    {
-        auto section = sectionComponents_[kSection_Eq].get();
-        section->setBounds(sectionComponents_[kSection_Metronome]->getRight() + sectionMarginX, y, eqWidth, 100);
-        
-        eqSwitchButton_->setBounds(10, 5, 40, 20);
-        
-        constexpr int knobSize = 42;
-        const int y = 30 + (section->getHeight() - 30) / 2 - knobSize / 2 - 8;
-        const int interval = (section->getWidth() - knobSize * kNumOfEqBands * 3) / (kNumOfEqBands * 3 + 1);
-        
-        int x = interval;
-        const int expandWidth = 40;
-        for (size_t bandIndex = 0; bandIndex < kNumOfEqBands; ++bandIndex)
-        {
-            eqFreqKnobs_[bandIndex]->setBounds(x, y, knobSize, knobSize);
-            knobLabels_[bandIndex * 3 + 0]->setBounds(x - expandWidth / 2, y + knobSize - 8, knobSize + expandWidth, 30);
-            x += knobSize + interval;
-            
-            eqGainKnobs_[bandIndex]->setBounds(x, y, knobSize, knobSize);
-            knobLabels_[bandIndex * 3 + 1]->setBounds(x - expandWidth / 2, y + knobSize - 8, knobSize + expandWidth, 30);
-            x += knobSize + interval;
-            
-            eqQKnobs_   [bandIndex]->setBounds(x, y, knobSize, knobSize);
-            knobLabels_[bandIndex * 3 + 2]->setBounds(x - expandWidth / 2, y + knobSize - 8, knobSize + expandWidth, 30);
-            x += knobSize + interval;
-        }
-        
-        constexpr int qIconWidth = 24;
-        constexpr int qIconHeight = 10;
-        constexpr int qIconXMargin = 8;
-        qIconComponents_[0]->setBounds(eqQKnobs_[0]->getX() - qIconWidth - qIconXMargin, eqQKnobs_[0]->getBottom() - qIconHeight, qIconWidth, qIconHeight);
-        qIconComponents_[1]->setBounds(eqQKnobs_[0]->getRight() + qIconXMargin, eqQKnobs_[0]->getBottom() - qIconHeight, qIconWidth, qIconHeight);
-    }
-    
-    // Mixer
-    {
-        auto section = sectionComponents_[kSection_Mixer].get();
-        section->setBounds(sectionComponents_[kSection_Eq]->getRight() + sectionMarginX, y, mixerWidth, 100);
-        
-        const int controlWidth = (section->getWidth() - speedOutputWidth - 10 * 5) / 3;
-        const int y = 30 + (section->getHeight() - 30) / 2 - controlHeight / 2 + 14;
-        
-        outputModeComboBox_->setBounds(10, y, speedOutputWidth, controlHeight);
-        musicVolumeSlider_->setBounds(outputModeComboBox_->getRight() + 10, y, controlWidth, controlHeight);
-        volumeBalanceSlider_->setBounds(musicVolumeSlider_->getRight() + 10, y, controlWidth, controlHeight);
-        metronomeVolumeSlider_->setBounds(volumeBalanceSlider_->getRight() + 10, y, controlWidth, controlHeight);
-    }
-    
-    // File component (Browser / Playlist / History)
+    // Metronome / Mixer sections are removed in the mod layout; keep them
+    // hidden with zero bounds so their (unused) controls never show.
+    sectionComponents_[kSection_Metronome]->setBounds(0, 0, 0, 0);
+    sectionComponents_[kSection_Mixer]->setBounds(0, 0, 0, 0);
+
+    // Bottom area (mod layout v7): left column = Marker/Practice/Memo (top)
+    // + File browser/Playlist/History (bottom); right = tall EQ panel.
     {
         int y = controlComponent_->getBottom() + kGradationHeight - 10;
         int h = (getHeight() - 10) - y;
-        fileComponent_->setBounds(10, y, songWidth, h);
-        int x = fileComponent_->getRight() + 10;
-        listComponent_->setBounds(x, y, (getWidth() - 10) - x, h);
+        const int leftWidth = (getWidth() - 30) * 0.46;
+        const int listHeight = (h - 10) / 2;
+        listComponent_->setBounds(10, y, leftWidth, listHeight);
+        fileComponent_->setBounds(10, y + listHeight + 10, leftWidth, h - listHeight - 10);
+
+        // EQ tall panel (bottom right)
+        {
+            auto section = sectionComponents_[kSection_Eq].get();
+            section->setBounds(10 + leftWidth + 10, y, getWidth() - 10 - (10 + leftWidth + 10), h);
+
+            eqSwitchButton_->setBounds(10, 5, 40, 20);
+            const int resetWidth = 70;
+            eqResetButton_->setBounds(section->getWidth() - resetWidth - 10, 2, resetWidth, 24);
+
+            const int sliderAreaX = 8;
+            const int sliderAreaWidth = section->getWidth() - sliderAreaX * 2;
+            const int columnWidth = sliderAreaWidth / static_cast<int>(kNumOfEqBands);
+            const int sliderWidth = std::min(columnWidth - 4, 36);
+            const int sliderTop = 48;
+            const int sliderHeight = std::max(40, section->getHeight() - sliderTop - 22);
+
+            for (size_t bandIndex = 0; bandIndex < kNumOfEqBands; ++bandIndex)
+            {
+                const int columnX = sliderAreaX + columnWidth * static_cast<int>(bandIndex);
+                eqGainLabels_[bandIndex]->setBounds(columnX - 4, 33, columnWidth + 8, 13);
+                eqGainSliders_[bandIndex]->setBounds(columnX + (columnWidth - sliderWidth) / 2, sliderTop, sliderWidth, sliderHeight);
+                eqFreqLabels_[bandIndex]->setBounds(columnX - 4, sliderTop + sliderHeight + 3, columnWidth + 8, 13);
+            }
+        }
+        int x = 10;
         const int kTabMargin = 2;
         int tabWidth = (fileComponent_->getWidth() - 20 - kTabMargin * (kNumOfFileChooserTabs - 1)) / kNumOfFileChooserTabs;
         
@@ -1744,7 +1680,7 @@ void MainComponent::resized_Desktop()
         x += (tabWidth + kTabMargin);
         historyToggleButton_ ->setBounds(x, 10, tabWidth, 30);
         
-        tabWidth = 200;
+        tabWidth = std::min(200, (listComponent_->getWidth() - 20 - 4) / 3);
         int w = fileComponent_->getWidth() - 20;
         h = fileComponent_->getHeight() - 60;
         fileBrowserComponent_->setBounds(10, 50, w, h);
@@ -1763,7 +1699,7 @@ void MainComponent::resized_Desktop()
         
         x = 10;
         y = 50;
-        h = fileComponent_->getHeight() - 60;
+        h = listComponent_->getHeight() - 60;
         practiceTable_->setBounds(x, y, listComponent_->getWidth() - x - 20, h - 40);
         markerTable_->setBounds(x, y, listComponent_->getWidth() - x - 20, h);
         memoTextEditor_->setBounds(x, y, listComponent_->getWidth() - x - 20, h);
@@ -2604,23 +2540,21 @@ void MainComponent::eqSwitchChanged(bool on)
     eqSwitchButton_->setToggleState(on, dontSendNotification);
 }
 
-void MainComponent::eqFreqChanged(size_t band, float freq)
+void MainComponent::eqFreqChanged(size_t /*band*/, float /*freq*/)
 {
-    const float quantizedValue = std::log10(freq / 20.f) / 3.f; //log10(1000.f);
-    eqFreqKnobs_[band]->setValue(quantizedValue, dontSendNotification);
-    knobLabels_[0]->setText(String::formatted("%d Hz", static_cast<int>(freq)), dontSendNotification);
+    // Graphic EQ frequencies are fixed; nothing to update in the UI.
 }
 
 void MainComponent::eqGainChanged(size_t band, float gain)
 {
-    eqGainKnobs_[band]->setValue(gain, dontSendNotification);
-    knobLabels_[1]->setText(String::formatted("%+2.1f dB", gain), dontSendNotification);
+    if (band >= kNumOfEqBands) return;
+    eqGainSliders_[band]->setValue(gain, dontSendNotification);
+    eqGainLabels_[band]->setText(String::formatted("%+g", gain), dontSendNotification);
 }
 
-void MainComponent::eqQChanged(size_t band, float q)
+void MainComponent::eqQChanged(size_t /*band*/, float /*q*/)
 {
-    eqQKnobs_[band]->setValue(q, dontSendNotification);
-    knobLabels_[2]->setText(String::formatted("Q:%1.2f", q), dontSendNotification);
+    // Graphic EQ Q values are fixed; nothing to update in the UI.
 }
 
 void MainComponent::mainVolumeChanged(float mainVolume)

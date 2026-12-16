@@ -272,7 +272,9 @@ void MelissaExportComponent::exportCurrentSong(MelissaExporter::ExportFormat for
     
     std::vector<MelissaExporter::FileAndVolume> fileAndVolumes;
     prepareFileAndVolumesFromCurrentSettings(fileAndVolumes);
-    exporter->addInputFile(fileAndVolumes, model->getPitch(), model->getSpeed(), model->getLoopAPosRatio(), model->getLoopBPosRatio(), model->getEqSwitch(), model->getEqFreq(0), model->getEqGain(0), model->getEqQ(0), 0);
+    std::array<float, kNumOfGraphicEqBands> eqGains;
+    for (size_t band = 0; band < kNumOfGraphicEqBands; ++band) eqGains[band] = model->getEqGain(band);
+    exporter->addInputFile(fileAndVolumes, model->getPitch(), model->getSpeed(), model->getLoopAPosRatio(), model->getLoopBPosRatio(), model->getEqSwitch(), eqGains, 0);
     exporter->setExportSettings(format, fileToExport);
     MelissaExportManager::getInstance()->regist(std::move(exporter));
 }
@@ -293,7 +295,9 @@ void MelissaExportComponent::exportCurrentSongPracticelist(MelissaExporter::Expo
     {
         std::vector<MelissaExporter::FileAndVolume> fileAndVolumes;
         prepareFileAndVolumesFromCurrentSettings(fileAndVolumes);
-        exporter->addInputFile(fileAndVolumes, song.pitch_, prac.speed_, prac.aRatio_, prac.bRatio_, eqSwitch, model->getEqFreq(0), model->getEqGain(0), model->getEqQ(0), 1000, 500, 500);
+        std::array<float, kNumOfGraphicEqBands> eqGains;
+        for (size_t band = 0; band < kNumOfGraphicEqBands; ++band) eqGains[band] = model->getEqGain(band);
+        exporter->addInputFile(fileAndVolumes, song.pitch_, prac.speed_, prac.aRatio_, prac.bRatio_, eqSwitch, eqGains, 1000, 500, 500);
     }
     
     exporter->setExportSettings(format, fileToExport);
@@ -321,14 +325,14 @@ void MelissaExportComponent::exportPlaylist(int practiceListIndex, MelissaExport
             {
                 std::vector<MelissaExporter::FileAndVolume> fileAndVolumes;
                 fileAndVolumes.emplace_back(MelissaExporter::FileAndVolume{filePath, 1.f});
-                exporter->addInputFile(fileAndVolumes, song.pitch_, prac.speed_, prac.aRatio_, prac.bRatio_, false, 0.f, 0.f, 0.f, 1000, 500, 500);
+                exporter->addInputFile(fileAndVolumes, song.pitch_, prac.speed_, prac.aRatio_, prac.bRatio_, false, std::array<float, kNumOfGraphicEqBands>{}, 1000, 500, 500);
             }
         }
         else
         {
             std::vector<MelissaExporter::FileAndVolume> fileAndVolumes;
             fileAndVolumes.emplace_back(MelissaExporter::FileAndVolume{filePath, 1.f});
-            exporter->addInputFile(fileAndVolumes, song.pitch_, song.speed_, 0.f, 1.f, false, 0.f, 0.f, 0.f, 1000, 500, 500);
+            exporter->addInputFile(fileAndVolumes, song.pitch_, song.speed_, 0.f, 1.f, false, std::array<float, kNumOfGraphicEqBands>{}, 1000, 500, 500);
         }
 
     }

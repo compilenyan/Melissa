@@ -39,7 +39,7 @@ void MelissaMarkerMemoComponent::paint(Graphics& g)
         info.width_ = MelissaUtility::getStringSize(font_, m.memo_).first;
         info.originalWidth_ = info.width_;
         info.posRatio_ = m.position_;
-        info.x_ = m.position_ * getWidth() - info.width_ / 2;
+        info.x_ = ratioToViewX(m.position_) * getWidth() - info.width_ / 2;
         info.shorten_ = false;
         info.markerIndex_ = markerIndex;
         markerLabelInfo_.emplace_back(info);
@@ -51,7 +51,7 @@ void MelissaMarkerMemoComponent::paint(Graphics& g)
     {
         auto& markerInfo = markerLabelInfo_[markerIndex];
         const int x_min = (markerIndex == 0) ? 0 : (markerLabelInfo_[markerIndex - 1].x_ + markerLabelInfo_[markerIndex - 1].width_);
-        const int x_max = ((markerIndex == numOfLabels - 1) ? 1.f : (markerInfo.posRatio_ + markerLabelInfo_[markerIndex + 1].posRatio_) / 2.f) * getWidth();
+        const int x_max = ((markerIndex == numOfLabels - 1) ? 1.f : ratioToViewX((markerInfo.posRatio_ + markerLabelInfo_[markerIndex + 1].posRatio_) / 2.f)) * getWidth();
         const int w_max = x_max - x_min;
         
         if (w_max <= markerInfo.width_)
@@ -70,7 +70,7 @@ void MelissaMarkerMemoComponent::paint(Graphics& g)
         }
         else
         {
-            markerInfo.x_ = markerInfo.posRatio_ * getWidth() - markerInfo.width_ / 2;
+            markerInfo.x_ = ratioToViewX(markerInfo.posRatio_) * getWidth() - markerInfo.width_ / 2;
         }
         
         if (1 <= markerIndex && markerLabelInfo_[markerIndex - 1].shorten_)

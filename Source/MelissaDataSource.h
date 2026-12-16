@@ -99,9 +99,7 @@ public:
         int speedIncGoal_;
         
         bool eqSw_;
-        float eqFreq_;
-        float eqGain_;
-        float eqQ_;
+        float eqGain_[kNumOfGraphicEqBands];
 
         PlayPart playPart_;
         float vocalVolume_;
@@ -124,7 +122,7 @@ public:
         outputMode_(kOutputMode_LR), musicVolume_(1.f), metronomeVolume_(1.f), volumeBalance_(0.5f),
         /* metronomeSw_(false), */ bpm_(kBpmShouldMeasure), accent_(4), beatPositionMSec_(0.f),
         speedMode_(kSpeedMode_Basic), speed_(100), speedIncStart_(70), speedIncValue_(1), speedIncPer_(10), speedIncGoal_(100),
-        eqSw_(false), eqFreq_(500), eqGain_(0.f), eqQ_(1.f), playPart_(kPlayPart_All), vocalVolume_(0.f), pianoVolume_(0.f), bassVolume_(0.f), drumsVolume_(0.f), othersVolume_(0.f),
+        eqSw_(false), eqGain_{}, playPart_(kPlayPart_All), vocalVolume_(0.f), pianoVolume_(0.f), bassVolume_(0.f), drumsVolume_(0.f), othersVolume_(0.f),
         uiState_({0, 0})
         {}
     } previous_;
@@ -162,9 +160,7 @@ public:
         int speedIncGoal_;
         
         bool eqSw_;
-        float eqFreq_;
-        float eqGain_;
-        float eqQ_;
+        float eqGain_[kNumOfGraphicEqBands];
         juce::String memo_;
         
         struct PracticeList
@@ -218,7 +214,7 @@ public:
         Song() : filePath_(""), pitch_(0.f), outputMode_(kOutputMode_LR), musicVolume_(1.f), metronomeVolume_(1.f), volumeBalance_(0.5f),
         metronomeSw_(false), bpm_(kBpmShouldMeasure), accent_(4), beatPositionMSec_(0.f),
         speedMode_(kSpeedMode_Basic), speed_(100), speedIncStart_(70), speedIncValue_(1), speedIncPer_(10), speedIncGoal_(100),
-        eqSw_(false), eqFreq_(500), eqGain_(0.f), eqQ_(1.f), memo_("") {}
+        eqSw_(false), eqGain_{}, memo_("") {}
     };
     std::vector<Song> songs_;
     

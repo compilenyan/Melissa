@@ -9,6 +9,7 @@
 #include "MelissaDefinitions.h"
 #include "MelissaModelListener.h"
 #include "MelissaUtility.h"
+#include "MelissaWaveformControlComponent.h"
 
 using namespace juce;
 
@@ -169,6 +170,16 @@ MelissaCommand::MelissaCommand()
             if (value == 1.f) model_->setSpeed(speed);
         };
     }
+
+    // Waveform zoom
+    commands_["WaveformZoomIn"] = [&](float value)
+    {
+        if (value == 1.f) MelissaWaveformControlComponent::zoomIn();
+    };
+    commands_["WaveformZoomOut"] = [&](float value)
+    {
+        if (value == 1.f) MelissaWaveformControlComponent::zoomOut();
+    };
 
     // Metronome
     commands_["ToggleMetronome"] = [&](float value)

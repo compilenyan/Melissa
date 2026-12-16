@@ -13,30 +13,41 @@
 #include <vector>
 #include "MelissaBeepGenerator.h"
 #include "MelissaModelListener.h"
-#include "SoundTouch.h"
+#include "signalsmith-stretch.h"
 
 class MelissaDataSource;
 class MelissaModel;
 
+// 12-band graphic EQ: lowest band is a low shelf, highest band is a high
+// shelf, the bands in between are peaking filters (RBJ biquads).
 class MelissaEqualizer
 {
 public:
     MelissaEqualizer();
     void reset();
-    void updateCoefs();
     void process(float* inBuffer, float* outBuffer);
     void setSampleRate(float sampleRate);
-    void setFreq(float freq);
-    void setGain(float gain);
-    void setQ(float q);
-    
+    void setFreq(size_t band, float freq);
+    void setGain(size_t band, float gainDb);
+    void setQ(size_t band, float q);
+
 private:
-    float a[3], b[3];
-    static constexpr size_t kNumOfZs_ = 4;
-    static constexpr size_t kNumOfChs = 2;
-    float z_[kNumOfChs][kNumOfZs_];
-    float shouldUpdateCoefs_;
-    float sampleRate_, freq_, gainDb_, q_;
+    struct Band
+    {
+        float freq = 1000.f;
+        float gainDb = 0.f;
+        float q = kGraphicEqQ;
+        float b0 = 1.f, b1 = 0.f, b2 = 0.f;
+        float a1 = 0.f, a2 = 0.f;
+        float x1[2] = { 0.f, 0.f }, x2[2] = { 0.f, 0.f };
+        float y1[2] = { 0.f, 0.f }, y2[2] = { 0.f, 0.f };
+        bool shouldUpdateCoefs = true;
+    };
+
+    void updateCoefs(size_t bandIndex);
+
+    Band bands_[kNumOfGraphicEqBands];
+    float sampleRate_;
 };
 
 class MelissaAudioEngine : public MelissaModelListener
@@ -77,7 +88,9 @@ private:
     static constexpr size_t processLength_ = 4096;
     static constexpr size_t queLength_ = 10 * processLength_ * 2 /* Stereo */;
     
-    std::unique_ptr<soundtouch::SoundTouch> soundTouch_;
+    std::unique_ptr<signalsmith::stretch::SignalsmithStretch<float>> stretch_;
+    double stretchInputAccumulator_ = 0.0;
+    std::vector<float> stretchInL_, stretchInR_, stretchOutL_, stretchOutR_;
     
     PlaybackStatus playbackStatus_;
     PlaybackMode playbackMode_;
@@ -101,7 +114,6 @@ private:
     float   semitone_;
     float   volume_;
     
-    float bufferForSoundTouch_[2 * processLength_];
     bool needToReset_;
     bool loop_;
     bool shouldProcess_;

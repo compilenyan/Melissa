@@ -18,6 +18,66 @@ enum
     kMaxSizeOfHistoryList = 40,
 };
 
+namespace
+{
+    Identifier eqGainPropertyId(size_t band)
+    {
+        return Identifier("eq_" + String(static_cast<int>(band)) + "_gain");
+    }
+
+    // Reads 12-band gains. Settings saved by older versions hold a single
+    // peaking band (eq_0_freq / eq_0_gain); map that gain onto the nearest
+    // graphic band so old settings keep sounding roughly the same.
+    void loadEqGains(const DynamicObject* obj, float gains[kNumOfGraphicEqBands])
+    {
+        for (size_t band = 0; band < kNumOfGraphicEqBands; ++band)
+        {
+            gains[band] = 0.f;
+            if (obj->hasProperty(eqGainPropertyId(band)))
+            {
+                gains[band] = obj->getProperty(eqGainPropertyId(band));
+            }
+        }
+
+        if (!obj->hasProperty(eqGainPropertyId(0)) && obj->hasProperty("eq_0_gain"))
+        {
+            float oldFreq = 500.f;
+            if (obj->hasProperty("eq_0_freq")) oldFreq = obj->getProperty("eq_0_freq");
+            const float oldGain = obj->getProperty("eq_0_gain");
+            size_t nearest = 0;
+            float nearestDist = std::abs(std::log(graphicEqFreqs[0] / oldFreq));
+            for (size_t band = 1; band < kNumOfGraphicEqBands; ++band)
+            {
+                const float dist = std::abs(std::log(graphicEqFreqs[band] / oldFreq));
+                if (dist < nearestDist)
+                {
+                    nearestDist = dist;
+                    nearest = band;
+                }
+            }
+            gains[nearest] = oldGain;
+        }
+    }
+
+    void saveEqGains(DynamicObject* obj, const float gains[kNumOfGraphicEqBands])
+    {
+        for (size_t band = 0; band < kNumOfGraphicEqBands; ++band)
+        {
+            obj->setProperty(eqGainPropertyId(band), gains[band]);
+        }
+    }
+
+    void applyEqGainsToModel(MelissaModel* model, const float gains[kNumOfGraphicEqBands])
+    {
+        for (size_t band = 0; band < kNumOfGraphicEqBands; ++band)
+        {
+            model->setEqFreq(band, graphicEqFreqs[band]);
+            model->setEqQ(band, kGraphicEqQ);
+            model->setEqGain(band, gains[band]);
+        }
+    }
+}
+
 MelissaDataSource MelissaDataSource::instance_;
 
 MelissaDataSource::MelissaDataSource() :
@@ -32,6 +92,8 @@ wasPlaying_(false)
     defaultShortcut_["A"] = "SetLoopStart";
     defaultShortcut_["B"] = "SetLoopEnd";
     defaultShortcut_["M"] = "AddMarker";
+    defaultShortcut_["G"] = "WaveformZoomOut";
+    defaultShortcut_["H"] = "WaveformZoomIn";
     defaultShortcut_["backspace"] = "ResetLoop";
     defaultShortcut_["cursor up"] = "SetSpeed_Plus1";
     defaultShortcut_["cursor down"] = "SetSpeed_Minus1";
@@ -128,9 +190,7 @@ void MelissaDataSource::loadSettingsFile(const File& file)
         if (p->hasProperty("speed_inc_goal"))  previous_.speedIncGoal_  = p->getProperty("speed_inc_goal");
         
         if (p->hasProperty("eq_sw"))     previous_.eqSw_   = p->getProperty("eq_sw");
-        if (p->hasProperty("eq_0_freq")) previous_.eqFreq_ = p->getProperty("eq_0_freq");
-        if (p->hasProperty("eq_0_gain")) previous_.eqGain_ = p->getProperty("eq_0_gain");
-        if (p->hasProperty("eq_0_q"))    previous_.eqQ_    = p->getProperty("eq_0_q");
+        loadEqGains(p, previous_.eqGain_);
 
         const int playPart = p->getProperty("play_part");
         if (p->hasProperty("play_part"))     previous_.playPart_     = static_cast<PlayPart>(playPart);
@@ -204,9 +264,7 @@ void MelissaDataSource::loadSettingsFile(const File& file)
                 song.accent_           = obj->getProperty("accent");
                 song.beatPositionMSec_ = obj->getProperty("beat_position");
                 song.eqSw_             = obj->getProperty("eq_sw");
-                song.eqFreq_           = obj->getProperty("eq_0_freq");
-                song.eqGain_           = obj->getProperty("eq_0_gain");
-                song.eqQ_              = obj->getProperty("eq_0_q");
+                loadEqGains(obj, song.eqGain_);
                 song.memo_             = obj->getProperty("memo");
                 for (auto l : *(obj->getProperty("list").getArray()))
                 {
@@ -264,6 +322,13 @@ void MelissaDataSource::loadSettingsFile(const File& file)
 
 void MelissaDataSource::validateSettings()
 {
+    // Existing settings files predate the waveform zoom shortcuts; add the
+    // G/H defaults unless the user already assigned those keys.
+    if (global_.shortcut_.find("G") == global_.shortcut_.end())
+        global_.shortcut_["G"] = defaultShortcut_["G"];
+    if (global_.shortcut_.find("H") == global_.shortcut_.end())
+        global_.shortcut_["H"] = defaultShortcut_["H"];
+
     if (playlists_.size() == 0)
     {
         Playlist playlist;
@@ -323,9 +388,11 @@ void MelissaDataSource::saveSettingsFile()
 #endif
     
     previous->setProperty("eq_sw",     model_->getEqSwitch());
-    previous->setProperty("eq_0_freq", model_->getEqFreq(0));
-    previous->setProperty("eq_0_gain", model_->getEqGain(0));
-    previous->setProperty("eq_0_q",    model_->getEqQ(0));
+    {
+        float gains[kNumOfGraphicEqBands];
+        for (size_t band = 0; band < kNumOfGraphicEqBands; ++band) gains[band] = model_->getEqGain(band);
+        saveEqGains(previous, gains);
+    }
 
     previous->setProperty("play_part",     model_->getPlayPart());
     previous->setProperty("vocal_volume",  model_->getCustomPartVolume(kCustomPartVolume_Vocal));
@@ -374,9 +441,7 @@ void MelissaDataSource::saveSettingsFile()
         obj->setProperty("accent",           song.accent_);
         obj->setProperty("beat_position",    song.beatPositionMSec_);
         obj->setProperty("eq_sw",            song.eqSw_);
-        obj->setProperty("eq_0_freq",        song.eqFreq_);
-        obj->setProperty("eq_0_gain",        song.eqGain_);
-        obj->setProperty("eq_0_q",           song.eqQ_);
+        saveEqGains(obj, song.eqGain_);
         obj->setProperty("memo",             song.memo_);
         
         Array<var> list;
@@ -712,11 +777,12 @@ void MelissaDataSource::restorePreviousState()
         model_->setMainVolume(previous_.mainVolume_);
         model_->setPitch(previous_.pitch_);
         model_->setLoopPosRatio(previous_.aRatio_, previous_.bRatio_);
-        model_->setOutputMode(previous_.outputMode_);
-        model_->setMusicVolume(previous_.musicVolume_);
-        model_->setMetronomeVolume(previous_.metronomeVolume_);
-        model_->setMusicMetronomeBalance(previous_.volumeBalance_);
-        model_->setMetronomeSwitch(false /* previous_.metronomeSw_ */);
+        // Mixer/Metronome sections were removed in the mod; keep defaults.
+        model_->setOutputMode(kOutputMode_LR);
+        model_->setMusicVolume(1.f);
+        model_->setMetronomeVolume(1.f);
+        model_->setMusicMetronomeBalance(0.5f);
+        model_->setMetronomeSwitch(false);
         model_->setBpm(previous_.bpm_);
         model_->setAccent(previous_.accent_);
         model_->setBeatPositionMSec(previous_.beatPositionMSec_);
@@ -729,9 +795,7 @@ void MelissaDataSource::restorePreviousState()
         model_->setSpeedIncGoal(previous_.speedIncGoal_);
 #endif
         model_->setEqSwitch(previous_.eqSw_);
-        model_->setEqFreq(0, previous_.eqFreq_);
-        model_->setEqGain(0, previous_.eqGain_);
-        model_->setEqQ(0, previous_.eqQ_);
+        applyEqGainsToModel(model_, previous_.eqGain_);
         model_->setPlayPart(previous_.playPart_);
         model_->setCustomPartVolume(kCustomPartVolume_Vocal,  previous_.vocalVolume_);
         model_->setCustomPartVolume(kCustomPartVolume_Piano,  previous_.pianoVolume_);
@@ -835,9 +899,7 @@ void MelissaDataSource::saveSongState()
 #endif
             
             song.eqSw_             = model_->getEqSwitch();
-            song.eqFreq_           = model_->getEqFreq(0);
-            song.eqGain_           = model_->getEqGain(0);
-            song.eqQ_              = model_->getEqQ(0);
+            for (size_t band = 0; band < kNumOfGraphicEqBands; ++band) song.eqGain_[band] = model_->getEqGain(band);
             return;
         }
     }
@@ -1220,11 +1282,12 @@ void MelissaDataSource::handleAsyncUpdate()
         {
             found = true;
             model_->setPitch(song.pitch_);
-            model_->setOutputMode(song.outputMode_);
-            model_->setMusicVolume(song.musicVolume_);
-            model_->setMetronomeVolume(song.metronomeVolume_);
-            model_->setMusicMetronomeBalance(song.volumeBalance_);
-            model_->setMetronomeSwitch(song.metronomeSw_);
+            // Mixer/Metronome sections were removed in the mod; keep defaults.
+            model_->setOutputMode(kOutputMode_LR);
+            model_->setMusicVolume(1.f);
+            model_->setMetronomeVolume(1.f);
+            model_->setMusicMetronomeBalance(0.5f);
+            model_->setMetronomeSwitch(false);
             model_->setBpm(song.bpm_);
             model_->setAccent(song.accent_);
             model_->setBeatPositionMSec(song.beatPositionMSec_);
@@ -1239,9 +1302,7 @@ void MelissaDataSource::handleAsyncUpdate()
 #endif
             
             model_->setEqSwitch(song.eqSw_);
-            model_->setEqFreq(0, song.eqFreq_);
-            model_->setEqGain(0, song.eqGain_);
-            model_->setEqQ(0, song.eqQ_);
+            applyEqGainsToModel(model_, song.eqGain_);
         }
     }
     if (!found)
@@ -1266,9 +1327,7 @@ void MelissaDataSource::handleAsyncUpdate()
 #endif
         
         model_->setEqSwitch(false);
-        model_->setEqFreq(0, 500);
-        model_->setEqGain(0, 0.f);
-        model_->setEqQ(0, 7.f);
+        model_->resetEqBands();
     }
     model_->setLengthMSec(lengthInSamples / originalAudioReaders_[kReader_Playback]->sampleRate * 1000.f);
     model_->setLoopPosRatio(0.f, 1.f);

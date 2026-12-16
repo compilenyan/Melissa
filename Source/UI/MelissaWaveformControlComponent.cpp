@@ -39,6 +39,22 @@ public:
     {
         update();
     }
+
+    void setViewRange(float startRatio, float spanRatio)
+    {
+        viewStartRatio_ = startRatio;
+        viewSpanRatio_ = spanRatio;
+        loopAStripIndex_ = ratioToStrip(loopAPosRatio_);
+        loopBStripIndex_ = ratioToStrip(loopBPosRatio_);
+        update_();
+        repaint();
+    }
+
+    int32_t ratioToStrip(float ratio) const
+    {
+        if (numOfStrip_ == 0) return -1;
+        return static_cast<int32_t>((ratio - viewStartRatio_) / viewSpanRatio_ * numOfStrip_);
+    }
     
     void paint(Graphics& g) override
     {
@@ -48,7 +64,7 @@ public:
             const int32_t height = previewBuffer_[iStrip] * getHeight();
             const int32_t x = static_cast<int32_t>((waveformStripWidth_ + waveformStripInterval_) * iStrip);
             
-            const auto currentStrip = (iStrip == static_cast<size_t>(playingPosRatio_ * numOfStrip_));
+            const auto currentStrip = (static_cast<int32_t>(iStrip) == ratioToStrip(playingPosRatio_));
             
             if (currentStrip)
             {
@@ -93,7 +109,9 @@ public:
         parent_->showTimeTooltip(xRatio);
         
         current_->setVisible(true);
-        size_t strip = static_cast<float>(xRatio * getWidth() / (waveformStripWidth_ + waveformStripInterval_));
+        const float viewXRatio = (xRatio - viewStartRatio_) / viewSpanRatio_;
+        size_t strip = static_cast<size_t>(std::clamp(viewXRatio, 0.f, 1.f) * getWidth() / (waveformStripWidth_ + waveformStripInterval_));
+        if (strip >= previewBuffer_.size()) strip = previewBuffer_.empty() ? 0 : previewBuffer_.size() - 1;
         const int32_t height = previewBuffer_[strip] * getHeight();
         const int32_t x = static_cast<int32_t>((waveformStripWidth_ + waveformStripInterval_) * strip);
         current_->setBounds(x, getHeight() - height, waveformStripWidth_, height);
@@ -151,8 +169,8 @@ public:
         
         numOfStrip_ = static_cast<float>(getWidth() / (waveformStripWidth_ + waveformStripInterval_));
         previewBuffer_.resize(numOfStrip_);
-        loopAStripIndex_ = loopAPosRatio_ * numOfStrip_;
-        loopBStripIndex_ = loopBPosRatio_ * numOfStrip_;
+        loopAStripIndex_ = ratioToStrip(loopAPosRatio_);
+        loopBStripIndex_ = ratioToStrip(loopBPosRatio_);
         
         if (immediately)
         {
@@ -173,16 +191,20 @@ public:
         float maxPreviewBuffer = 0.f;
         for (int previewIndex = 0; previewIndex < numOfStrip_; ++previewIndex)
         {
-            const float floatIndex = previewIndex / static_cast<float>(numOfStrip_) * (kNumStrips - 1);
+            const float songRatio = viewStartRatio_ + previewIndex / static_cast<float>(numOfStrip_) * viewSpanRatio_;
+            const float floatIndex = std::clamp(songRatio, 0.f, 1.f) * (kNumStrips - 1);
             const int intIndex = static_cast<int>(floatIndex);
             const float interpolation = floatIndex - intIndex;
             previewBuffer_[previewIndex] = strips_[intIndex] * (1.f - interpolation) + strips_[intIndex + 1] * interpolation;
             if (maxPreviewBuffer < previewBuffer_[previewIndex]) maxPreviewBuffer = previewBuffer_[previewIndex];
         }
         
-        for (int previewIndex = 0; previewIndex < numOfStrip_; ++previewIndex)
+        if (maxPreviewBuffer > 0.f)
         {
-            previewBuffer_[previewIndex] /= maxPreviewBuffer;
+            for (int previewIndex = 0; previewIndex < numOfStrip_; ++previewIndex)
+            {
+                previewBuffer_[previewIndex] /= maxPreviewBuffer;
+            }
         }
         
         repaint();
@@ -198,14 +220,14 @@ public:
     void setAPosition(float ratio)
     {
         loopAPosRatio_ = ratio;
-        loopAStripIndex_ = ratio * numOfStrip_;
+        loopAStripIndex_ = ratioToStrip(ratio);
         repaint();
     }
     
     void setBPosition(float ratio)
     {
         loopBPosRatio_ = ratio;
-        loopBStripIndex_ = ratio * numOfStrip_;
+        loopBStripIndex_ = ratioToStrip(ratio);
         repaint();
     }
     
@@ -231,6 +253,8 @@ private:
     int32_t clickedStripIndex_, loopAStripIndex_, loopBStripIndex_;
     int32_t currentMouseOnStripIndex_;
     float playingPosRatio_, loopAPosRatio_, loopBPosRatio_;
+    float viewStartRatio_ = 0.f;
+    float viewSpanRatio_ = 1.f;
     std::vector<float> previewBuffer_;
     bool isWaveformLoad_;
 };
@@ -312,10 +336,13 @@ private:
     bool isMouseOn_;
 };
 
+MelissaWaveformControlComponent* MelissaWaveformControlComponent::activeInstance_ = nullptr;
+
 MelissaWaveformControlComponent::MelissaWaveformControlComponent() :
 timeSec_(0),
 listener_(nullptr)
 {
+    activeInstance_ = this;
     MelissaDataSource::getInstance()->addListener(this);
     
     waveformView_ = std::make_unique<WaveformView>(this);
@@ -341,7 +368,39 @@ listener_(nullptr)
     addChildComponent(posTooltip_.get());
 }
 
-MelissaWaveformControlComponent::~MelissaWaveformControlComponent() {}
+MelissaWaveformControlComponent::~MelissaWaveformControlComponent()
+{
+    if (activeInstance_ == this) activeInstance_ = nullptr;
+}
+
+void MelissaWaveformControlComponent::applyViewRange()
+{
+    viewSpanRatio_ = std::clamp(viewSpanRatio_, 1.f / 64.f, 1.f);
+    viewStartRatio_ = std::clamp(viewStartRatio_, 0.f, 1.f - viewSpanRatio_);
+    waveformView_->setViewRange(viewStartRatio_, viewSpanRatio_);
+    loopRangeComponent_->setViewRange(viewStartRatio_, viewSpanRatio_);
+    mouseEventComponent_->setViewRange(viewStartRatio_, viewSpanRatio_);
+    arrangeMarkers();
+    arrangeTimeLabels();
+    if (onViewRangeChanged_ != nullptr) onViewRangeChanged_(viewStartRatio_, viewSpanRatio_);
+    repaint();
+}
+
+void MelissaWaveformControlComponent::zoomInImpl()
+{
+    const float center = std::clamp(playingPosRatio_, 0.f, 1.f);
+    viewSpanRatio_ = std::max(viewSpanRatio_ * 0.5f, 1.f / 64.f);
+    viewStartRatio_ = center - viewSpanRatio_ * 0.5f;
+    applyViewRange();
+}
+
+void MelissaWaveformControlComponent::zoomOutImpl()
+{
+    const float center = viewStartRatio_ + viewSpanRatio_ * 0.5f;
+    viewSpanRatio_ = std::min(viewSpanRatio_ * 2.f, 1.f);
+    viewStartRatio_ = center - viewSpanRatio_ * 0.5f;
+    applyViewRange();
+}
 
 void MelissaWaveformControlComponent::resized()
 {
@@ -363,7 +422,14 @@ void MelissaWaveformControlComponent::resized()
 
 void MelissaWaveformControlComponent::setPlayPosition(float ratio)
 {
+    playingPosRatio_ = ratio;
     waveformView_->setPlayPosition(ratio);
+    // Follow the playing position when it leaves the zoomed view.
+    if (viewSpanRatio_ < 1.f && (ratio < viewStartRatio_ || viewStartRatio_ + viewSpanRatio_ < ratio))
+    {
+        viewStartRatio_ = ratio - viewSpanRatio_ * 0.5f;
+        applyViewRange();
+    }
 }
 
 void MelissaWaveformControlComponent::showTimeTooltip(float posRatio)
@@ -371,7 +437,7 @@ void MelissaWaveformControlComponent::showTimeTooltip(float posRatio)
     posTooltip_->setText(timeSec_ != 0 ? MelissaUtility::getFormattedTimeMSec(timeSec_ * posRatio * 1000) : "-:--.-", dontSendNotification);
     posTooltip_->setSize(MelissaUtility::getStringSize(posTooltip_->getFont(), posTooltip_->getText()).first, 20);
     
-    const int32_t x = waveformView_->getX() + waveformView_->getWidth() * posRatio  - posTooltip_->getWidth() / 2;
+    const int32_t x = waveformView_->getX() + waveformView_->getWidth() * ratioToViewX(posRatio)  - posTooltip_->getWidth() / 2;
     if (x != posTooltip_->getX())
     {
         posTooltip_->setTopLeftPosition(x, getHeight() - posTooltip_->getHeight());
@@ -398,6 +464,9 @@ void MelissaWaveformControlComponent::hideTimeTooltip()
 
 void MelissaWaveformControlComponent::songChanged(const String& filePath, size_t bufferLength, int32_t sampleRate)
 {
+    viewStartRatio_ = 0.f;
+    viewSpanRatio_ = 1.f;
+    applyViewRange();
     timeSec_ = static_cast<float>(bufferLength) / sampleRate;
     waveformView_->loadWaveform();
     waveformView_->update(true);
@@ -469,7 +538,9 @@ void MelissaWaveformControlComponent::arrangeMarkers() const
 {
     for (auto&& m : markers_)
     {
-        const int x = waveformView_->getX() + waveformView_->getWidth() * m->getPosition();
+        const float viewX = ratioToViewX(m->getPosition());
+        m->setVisible(0.f <= viewX && viewX <= 1.f);
+        const int x = waveformView_->getX() + waveformView_->getWidth() * viewX;
 #ifdef JUCE_IOS
         m->setBounds(x - 4, 0, 8, getHeight() - 18);
 #else
@@ -484,9 +555,10 @@ void MelissaWaveformControlComponent::arrangeTimeLabels() const
     int prevLabelRight = -1;
     for (auto&& l : timeLabels_)
     {
-        const int x = waveformView_->getX() + waveformView_->getWidth() * (minuteIndex * 60.f / timeSec_)  - l->getWidth() / 2;
+        const float viewX = (timeSec_ > 0.f) ? ratioToViewX(minuteIndex * 60.f / timeSec_) : 0.f;
+        const int x = waveformView_->getX() + waveformView_->getWidth() * viewX  - l->getWidth() / 2;
         l->setTopLeftPosition(x, getHeight() - l->getHeight());
-        const bool show = (prevLabelRight <= x);
+        const bool show = (0.f <= viewX && viewX <= 1.f) && (prevLabelRight <= x);
         l->setVisible(show);
         if (show) prevLabelRight = l->getRight();
         ++minuteIndex;

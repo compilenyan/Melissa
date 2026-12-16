@@ -301,18 +301,12 @@ private:
     
     std::unique_ptr<MelissaIncDecButton> pitchButton_;
     
-    enum EqBand
-    {
-        EqBandMid1,
-        kNumOfEqBands
-    };
+    static constexpr size_t kNumOfEqBands = kNumOfGraphicEqBands;
     std::unique_ptr<juce::ToggleButton> eqSwitchButton_;
-    std::unique_ptr<juce::Slider> eqFreqKnobs_[kNumOfEqBands];
-    std::unique_ptr<juce::Slider> eqQKnobs_[kNumOfEqBands];
-    std::unique_ptr<juce::Slider> eqGainKnobs_[kNumOfEqBands];
-    class QIconComponent;
-    std::unique_ptr<QIconComponent> qIconComponents_[2];
-    std::unique_ptr<juce::Label> knobLabels_[kNumOfEqBands * 3];
+    std::unique_ptr<juce::TextButton> eqResetButton_;
+    std::unique_ptr<juce::Slider> eqGainSliders_[kNumOfEqBands];
+    std::unique_ptr<juce::Label> eqGainLabels_[kNumOfEqBands];
+    std::unique_ptr<juce::Label> eqFreqLabels_[kNumOfEqBands];
     
     std::unique_ptr<juce::ToggleButton> browseToggleButton_;
     std::unique_ptr<juce::ToggleButton> playlistToggleButton_;

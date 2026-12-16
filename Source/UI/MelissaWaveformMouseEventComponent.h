@@ -30,6 +30,14 @@ public:
     
     void addListener(MelissaWaveformMouseEventListener* listener);
     void removeListener(MelissaWaveformMouseEventListener* listener);
+
+    // Visible range of the song (ratios). Mouse x is converted to a song
+    // ratio before being delivered to listeners.
+    void setViewRange(float startRatio, float spanRatio)
+    {
+        viewStartRatio_ = startRatio;
+        viewSpanRatio_ = spanRatio;
+    }
     
     // Component
     void mouseDown(const juce::MouseEvent& event) override;
@@ -40,5 +48,12 @@ public:
     void mouseExit(const juce::MouseEvent& event) override;
     
 private:
+    float toSongRatio(float xRatio) const
+    {
+        const float r = viewStartRatio_ + xRatio * viewSpanRatio_;
+        return r < 0.f ? 0.f : (r > 1.f ? 1.f : r);
+    }
+    float viewStartRatio_ = 0.f;
+    float viewSpanRatio_ = 1.f;
     std::vector<MelissaWaveformMouseEventListener*> listeners_;
 };

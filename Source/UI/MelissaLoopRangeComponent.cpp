@@ -30,8 +30,8 @@ void MelissaLoopRangeComponent::paint(Graphics& g)
     const auto width = getWidth();
     
     auto rect = getLocalBounds();
-    rect.setX(aRatio_ * width);
-    rect.setWidth((bRatio_ - aRatio_) * width);
+    rect.setX(static_cast<int>(ratioToX(aRatio_)));
+    rect.setWidth(static_cast<int>(ratioToX(bRatio_) - ratioToX(aRatio_)));
     
     g.setColour(MelissaUISettings::getAccentColour(0.2f));
     g.fillRect(rect);
@@ -54,7 +54,7 @@ void MelissaLoopRangeComponent::loopPosChanged(float aTimeMSec, float aRatio, fl
 
 void MelissaLoopRangeComponent::mouseDown(float xRatio, bool isLeft)
 {
-    const auto mousePoint = juce::Point<float>(xRatio * getWidth(), 0);
+    const auto mousePoint = juce::Point<float>(ratioToX(xRatio), 0);
     mouseOnLoopStartEdge_ = getLoopStartEdgeRect().contains(mousePoint);
     mouseOnLoopEndEdge_   = getLoopEndEdgeRect().contains(mousePoint);
     
@@ -86,7 +86,7 @@ void MelissaLoopRangeComponent::mouseUp(float xRatio)
 
 void MelissaLoopRangeComponent::mouseMove(float xRatio)
 {
-    const auto mousePoint = juce::Point<float>(xRatio * getWidth(), 0);
+    const auto mousePoint = juce::Point<float>(ratioToX(xRatio), 0);
     mouseOnLoopStartEdge_ = getLoopStartEdgeRect().contains(mousePoint);
     mouseOnLoopEndEdge_   = getLoopEndEdgeRect().contains(mousePoint);
     
@@ -172,7 +172,7 @@ Rectangle<float> MelissaLoopRangeComponent::getLoopStartEdgeRect() const
     const auto width = getWidth();
     auto rect = getLocalBounds();
     auto leftEdge = rect.withWidth(kEdgeWidth);
-    leftEdge.setX(aRatio_ * width);
+    leftEdge.setX(static_cast<int>(ratioToX(aRatio_)));
     return leftEdge.toFloat();
 }
 
@@ -181,6 +181,6 @@ Rectangle<float> MelissaLoopRangeComponent::getLoopEndEdgeRect() const
     const auto width = getWidth();
     auto rect = getLocalBounds();
     auto rightEdge = rect.withWidth(kEdgeWidth);
-    rightEdge.setX(bRatio_ * width - kEdgeWidth);
+    rightEdge.setX(static_cast<int>(ratioToX(bRatio_)) - kEdgeWidth);
     return rightEdge.toFloat();
 }

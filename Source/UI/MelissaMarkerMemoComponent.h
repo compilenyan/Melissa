@@ -18,6 +18,12 @@ public:
     MelissaMarkerMemoComponent();
     void setFont(juce::Font font) { font_ = font; }
     void setMarkerListener(MelissaMarkerListener* listener) { listener_ = listener; }
+    void setViewRange(float startRatio, float spanRatio)
+    {
+        viewStartRatio_ = startRatio;
+        viewSpanRatio_ = spanRatio;
+        repaint();
+    }
     
     // Component
     void paint(juce::Graphics& g) override;
@@ -29,6 +35,9 @@ private:
     MelissaDataSource* dataSource_;
     juce::Font font_;
     MelissaMarkerListener* listener_;
+    float viewStartRatio_ = 0.f;
+    float viewSpanRatio_ = 1.f;
+    float ratioToViewX(float ratio) const { return (ratio - viewStartRatio_) / viewSpanRatio_; }
     
     struct MelissaMarkerLabelInfo
     {

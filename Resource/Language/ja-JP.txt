@@ -73,6 +73,7 @@ countries: ja
 "eq_freq" = "イコライザー : 周波数"
 "eq_gain" = "イコライザー : ゲイン"
 "eq_q" = "イコライザー : Q幅"
+"eq_reset" = "EQの全バンドを0dBに戻す"
 "output_mode" = "出力モード"
 "volume_music" = "音楽のボリューム"
 "volume_balance" = "音楽/メトロノームのボリュームバランス"

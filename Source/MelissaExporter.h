@@ -10,8 +10,9 @@
 
 #pragma once
 
+#include <array>
 #include <JuceHeader.h>
-#include "SoundTouch.h"
+#include "MelissaDefinitions.h"
 
 class MelissaExporter
 {
@@ -29,7 +30,7 @@ public:
     
     using FileAndVolume = std::pair<juce::File, float>;
     
-    void addInputFile(std::vector<FileAndVolume> fileAndVolumes_, float pitch, float speed, float startRatio, float endRatio, bool eqSwitch, float eqFreq, float eqGain, float eqQ, uint32_t gapMSec, uint32_t fadeInMSec = 0, uint32_t fadeOutMSec = 0);
+    void addInputFile(std::vector<FileAndVolume> fileAndVolumes_, float pitch, float speed, float startRatio, float endRatio, bool eqSwitch, const std::array<float, kNumOfGraphicEqBands>& eqGains, uint32_t gapMSec, uint32_t fadeInMSec = 0, uint32_t fadeOutMSec = 0);
     void setExportSettings(ExportFormat format, juce::File filePathToExport) { format_ = format; filePathToExport_ = filePathToExport; }
     void exportToFile();
     
@@ -45,9 +46,7 @@ private:
         juce::int64 startSampleIndex;
         juce::int64 endSampleIndex;
         bool eqSwitch;
-        float eqFreq;
-        float eqGain;
-        float eqQ;
+        std::array<float, kNumOfGraphicEqBands> eqGains;
         juce::int64 fadeInNumSamples;
         juce::int64 fadeOutNumSamples;
         uint32_t gapMSec;

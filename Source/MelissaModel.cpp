@@ -248,20 +248,33 @@ void MelissaModel::setEqSwitch(bool on)
 
 void MelissaModel::setEqFreq(size_t band, float freq)
 {
-    eqFreq_ = freq = std::clamp<float>(freq, kEqFreqMin, kEqFreqMax);
+    if (band >= kNumOfGraphicEqBands) return;
+    eqFreq_[band] = freq = std::clamp<float>(freq, kEqFreqMin, kEqFreqMax);
     for (auto&& l : listeners_) l->eqFreqChanged(band, freq);
 }
 
 void MelissaModel::setEqGain(size_t band, float gain)
 {
-    eqGain_ = gain = std::clamp<float>(gain, kEqGainMin, kEqGainMax);
+    if (band >= kNumOfGraphicEqBands) return;
+    eqGain_[band] = gain = std::clamp<float>(gain, kEqGainMin, kEqGainMax);
     for (auto&& l : listeners_) l->eqGainChanged(band, gain);
 }
 
 void MelissaModel::setEqQ(size_t band, float eqQ)
 {
-    eqQ_ = eqQ = std::clamp<float>(eqQ, kEqQMin, kEqQMax);
+    if (band >= kNumOfGraphicEqBands) return;
+    eqQ_[band] = eqQ = std::clamp<float>(eqQ, kEqQMin, kEqQMax);
     for (auto&& l : listeners_) l->eqQChanged(band, eqQ);
+}
+
+void MelissaModel::resetEqBands()
+{
+    for (size_t band = 0; band < kNumOfGraphicEqBands; ++band)
+    {
+        setEqFreq(band, graphicEqFreqs[band]);
+        setEqQ(band, kGraphicEqQ);
+        setEqGain(band, 0.f);
+    }
 }
 
 void MelissaModel::setPlayPart(PlayPart playPart)
@@ -324,6 +337,12 @@ MelissaModel* MelissaModel::getInstance()
 MelissaModel::MelissaModel() :
 playbackStatus_(kPlaybackStatus_Stop), playbackMode_(kPlaybackMode_LoopOneSong), metronomeSwitch_(false), lengthMSec_(-1), musicVolume_(1.f), metronomeVolume_(1.f), musicMetronomeBalance_(0.5f), semitone_(0),
 speed_(100), currentSpeed_(100), speedIncStart_(70), speedIncValue_(1), speedIncPer_(10), speedIncGoal_(100), aPosRatio_(0.f), bPosRatio_(1.f), playingPosRatio_(0.f),
-bpm_(-1), beatPositionMSec_(0.f), accent_(4), filePath_(""), outputMode_(kOutputMode_LR), eqSwitch_(false), eqFreq_(500), eqGain_(0.f), eqQ_(0.f), preCountSwitch_(false)
+bpm_(-1), beatPositionMSec_(0.f), accent_(4), filePath_(""), outputMode_(kOutputMode_LR), eqSwitch_(false), preCountSwitch_(false)
 {
+    for (size_t band = 0; band < kNumOfGraphicEqBands; ++band)
+    {
+        eqFreq_[band] = graphicEqFreqs[band];
+        eqGain_[band] = 0.f;
+        eqQ_[band] = kGraphicEqQ;
+    }
 }

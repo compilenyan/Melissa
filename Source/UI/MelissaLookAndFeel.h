@@ -130,8 +130,29 @@ public:
         }
         else if (style == Slider::LinearVertical)
         {
+            const auto& c = s.getLocalBounds();
+            const float trackWidth = 4.f;
+            const float trackX = (c.getWidth() - trackWidth) / 2.f;
+            const float centerY = c.getHeight() / 2.f;
+
+            // track
+            g.setColour(MelissaUISettings::getSubColour());
+            g.fillRoundedRectangle(trackX, 0.f, trackWidth, static_cast<float>(c.getHeight()), trackWidth / 2.f);
+
+            // center (0 dB) tick
+            g.setColour(MelissaUISettings::getTextColour(0.4f));
+            g.fillRect(2.f, centerY - 0.5f, c.getWidth() - 4.f, 1.f);
+
+            // fill from center to the thumb position
+            const float fillTop = (sliderPos < centerY) ? sliderPos : centerY;
+            const float fillHeight = (sliderPos < centerY) ? (centerY - sliderPos) : (sliderPos - centerY);
+            g.setColour(MelissaUISettings::getAccentColour(s.isMouseOver() ? 1.f : 0.7f));
+            g.fillRoundedRectangle(trackX, fillTop, trackWidth, fillHeight, trackWidth / 2.f);
+
+            // thumb
+            const float thumbHeight = 8.f;
             g.setColour(MelissaUISettings::getAccentColour());
-            g.drawRoundedRectangle(x, y, width, height, 6, lineThickness);
+            g.fillRoundedRectangle(1.f, sliderPos - thumbHeight / 2.f, c.getWidth() - 2.f, thumbHeight, 2.f);
         }
     }
     

@@ -73,6 +73,7 @@ countries: us
 "eq_freq" = "Equalizer : Frequency"
 "eq_gain" = "Equalizer : Gain"
 "eq_q" = "Equalizer : Q"
+"eq_reset" = "Reset all EQ bands to 0 dB"
 "output_mode" = "Output mode"
 "volume_music" = "Music volume"
 "volume_balance" = "Music/Metronome volume balance"

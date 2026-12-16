@@ -26,9 +26,17 @@ public:
     void resized() override;
     
     void setPlayPosition(float ratio);
+
+    // Waveform zoom (g: out / h: in). The visible range follows the
+    // playing position when it leaves the view.
+    void zoomInImpl();
+    void zoomOutImpl();
+    static void zoomIn()  { if (activeInstance_ != nullptr) activeInstance_->zoomInImpl(); }
+    static void zoomOut() { if (activeInstance_ != nullptr) activeInstance_->zoomOutImpl(); }
     void showTimeTooltip(float posRatio);
     void hideTimeTooltip();
     void setMarkerListener(MelissaMarkerListener* listener) { listener_ = listener; }
+    std::function<void(float, float)> onViewRangeChanged_;
     
     // MelissaDataSourceListener
     void songChanged(const juce::String& filePath, size_t bufferLength, int32_t sampleRate) override;
@@ -38,6 +46,16 @@ public:
     void mouseDown(float xRatio, bool isLeft) override;
     
 private:
+    static MelissaWaveformControlComponent* activeInstance_;
+    float viewStartRatio_ = 0.f;
+    float viewSpanRatio_ = 1.f;
+    float playingPosRatio_ = 0.f;
+    void applyViewRange();
+    float ratioToViewX(float ratio) const
+    {
+        return (ratio - viewStartRatio_) / viewSpanRatio_;
+    }
+
     class WaveformView;
     std::unique_ptr<WaveformView> waveformView_;
     

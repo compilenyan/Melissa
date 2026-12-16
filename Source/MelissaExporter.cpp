@@ -10,6 +10,7 @@
 
 #include "MelissaAudioEngine.h"
 #include "MelissaExporter.h"
+#include "signalsmith-stretch.h"
 
 using namespace juce;
 
@@ -23,7 +24,7 @@ MelissaExporter::~MelissaExporter()
     
 }
 
-void MelissaExporter::addInputFile(std::vector<FileAndVolume> fileAndVolumes_, float pitch, float speed, float startRatio, float endRatio, bool eqSwitch, float eqFreq, float eqGain, float eqQ, uint32_t gapMSec, uint32_t fadeInMSec, uint32_t fadeOutMSec)
+void MelissaExporter::addInputFile(std::vector<FileAndVolume> fileAndVolumes_, float pitch, float speed, float startRatio, float endRatio, bool eqSwitch, const std::array<float, kNumOfGraphicEqBands>& eqGains, uint32_t gapMSec, uint32_t fadeInMSec, uint32_t fadeOutMSec)
 {
     auto input = std::make_unique<Input>();
     
@@ -45,9 +46,7 @@ void MelissaExporter::addInputFile(std::vector<FileAndVolume> fileAndVolumes_, f
     input->startSampleIndex  = numOfSamples * startRatio;
     input->endSampleIndex    = numOfSamples * endRatio;
     input->eqSwitch = eqSwitch;
-    input->eqFreq = eqFreq;
-    input->eqGain = eqGain;
-    input->eqQ = eqQ;
+    input->eqGains = eqGains;
     input->fadeInNumSamples  = fadeInMSec * sampleRate / 1000;
     input->fadeOutNumSamples = fadeOutMSec * sampleRate / 1000;
     input->gapMSec = gapMSec;
@@ -111,7 +110,7 @@ void MelissaExporter::exportToFile()
     
     if (writer == nullptr) throw("Cannot write to this file");
     
-    float bufferForSoundTouch[kNumChannels * kProcessBufferLength];
+    std::vector<float> stretchInL(kProcessBufferLength), stretchInR(kProcessBufferLength);
     float volume[kProcessBufferLength];
     AudioBuffer<float> tempAudioBuffer(kNumChannels, kProcessBufferLength);
     AudioBuffer<float> stemAudioBuffer(kNumChannels, kProcessBufferLength);
@@ -123,22 +122,28 @@ void MelissaExporter::exportToFile()
         const int inputSampleRate = input->readerAndVolumes[0].first->sampleRate;
         
         const auto fsConvPitch = inputSampleRate / static_cast<float>(outputSampleRate);
-        auto soundTouch = std::make_unique<soundtouch::SoundTouch>();
-        soundTouch->setChannels(kNumChannels);
-        soundTouch->setSampleRate(inputSampleRate);
-        soundTouch->setTempo(fsConvPitch * input->speed / 100.f);
-        soundTouch->setPitch(fsConvPitch * exp(0.69314718056 * input->pitch / 12.f));
+        // Signalsmith Stretch: input/output frame ratio carries both the
+        // sample-rate conversion and the speed; pitch is a pure transpose.
+        const double playbackRate = fsConvPitch * input->speed / 100.0;
+        signalsmith::stretch::SignalsmithStretch<float> stretch;
+        stretch.presetDefault(kNumChannels, outputSampleRate);
+        stretch.setTransposeSemitones(input->pitch);
+        double outputAccumulator = 0.0;
         
         const auto startIndex = input->startSampleIndex - input->fadeInNumSamples;
         const auto endIndex = input->endSampleIndex + input->fadeOutNumSamples;
         int64 readIndex = startIndex;
         bool isFlushed = false;
+        bool primed = false;
         
         MelissaEqualizer eq;
         eq.setSampleRate(outputSampleRate);
-        eq.setFreq(input->eqFreq);
-        eq.setGain(input->eqGain);
-        eq.setQ(input->eqQ);
+        for (size_t band = 0; band < kNumOfGraphicEqBands; ++band)
+        {
+            eq.setFreq(band, graphicEqFreqs[band]);
+            eq.setQ(band, kGraphicEqQ);
+            eq.setGain(band, input->eqGains[band]);
+        }
         eq.reset();
         
         while (true)
@@ -146,69 +151,103 @@ void MelissaExporter::exportToFile()
             // read
             int64 numReadSamples = kProcessBufferLength;
             if (endIndex < (readIndex + numReadSamples)) numReadSamples = endIndex - readIndex;
-            
+            if (numReadSamples < 0) numReadSamples = 0;
+
             for (int index = 0; index < numReadSamples; ++index)
             {
                 const int64 volumeIndex = readIndex + index;
-                if (readIndex < input->startSampleIndex)
+                if (volumeIndex < input->startSampleIndex)
                 {
                     // Fade in
-                    volume[index] = (volumeIndex - startIndex) / static_cast<float>(input->fadeInNumSamples);
+                    volume[index] = (input->fadeInNumSamples > 0)
+                        ? (volumeIndex - startIndex) / static_cast<float>(input->fadeInNumSamples) : 1.f;
                 }
-                else if (input->startSampleIndex <= readIndex && readIndex <= input->endSampleIndex)
+                else if (volumeIndex <= input->endSampleIndex)
                 {
                     volume[index] = 1.f;
                 }
-                else if (input->endSampleIndex < readIndex && readIndex < (input->endSampleIndex + input->fadeOutNumSamples))
+                else
                 {
                     // Fade out
-                    volume[index] = 1.f - (volumeIndex - input->endSampleIndex) / static_cast<float>(input->fadeOutNumSamples);
+                    volume[index] = (input->fadeOutNumSamples > 0)
+                        ? 1.f - (volumeIndex - input->endSampleIndex) / static_cast<float>(input->fadeOutNumSamples) : 0.f;
                 }
             }
-            
-            // put to soundtouch
+
+            std::fill(stretchInL.begin(), stretchInL.end(), 0.f);
+            std::fill(stretchInR.begin(), stretchInR.end(), 0.f);
             if (numReadSamples != 0)
             {
-                std::fill(bufferForSoundTouch, bufferForSoundTouch + (kNumChannels * kProcessBufferLength), 0.f);
                 for (auto&& readerAndVolume : input->readerAndVolumes)
                 {
                     readerAndVolume.first->read(&tempAudioBuffer, 0, static_cast<int>(numReadSamples), readIndex, true, true);
                     tempAudioBuffer.applyGain(readerAndVolume.second);
                     for (int index = 0; index < numReadSamples; ++index)
                     {
-                        bufferForSoundTouch[index * kNumChannels + 0] += readPointers[0][index] * volume[index];
-                        bufferForSoundTouch[index * kNumChannels + 1] += readPointers[1][index] * volume[index];
+                        stretchInL[index] += readPointers[0][index] * volume[index];
+                        stretchInR[index] += readPointers[1][index] * volume[index];
                     }
                 }
                 readIndex += numReadSamples;
-                
-                soundTouch->putSamples(bufferForSoundTouch, static_cast<int>(numReadSamples));
             }
-            int numReceivedSamples = soundTouch->receiveSamples(bufferForSoundTouch, kProcessBufferLength);
-            if (numReadSamples == 0 && numReceivedSamples == 0)
+
+            if (!primed)
             {
-                if (isFlushed)
-                {
-                    break;
-                }
-                else
-                {
-                    soundTouch->flush();
-                    isFlushed = true;
-                    numReceivedSamples = soundTouch->receiveSamples(bufferForSoundTouch, kProcessBufferLength);
-                }
+                // Prime with silence before the start so the first output is
+                // aligned instead of fading in over the stretcher latency.
+                const int seekLength = stretch.seekLength();
+                std::vector<float> primeL(seekLength, 0.f), primeR(seekLength, 0.f);
+                float* primeInputs[] = { primeL.data(), primeR.data() };
+                stretch.seek(primeInputs, seekLength, playbackRate);
+                primed = true;
             }
-            
-            for (int index = 0; index < numReceivedSamples; ++index)
+
+            int numOutputSamples = 0;
+            std::vector<float> stretchOutL, stretchOutR;
+            if (numReadSamples != 0)
             {
-                float eqBuffer[] = { bufferForSoundTouch[index * kNumChannels + 0], bufferForSoundTouch[index * kNumChannels + 1] };
-                if (input->eqSwitch) eq.process(eqBuffer, eqBuffer);
-                writePointers[0][index] = eqBuffer[0];
-                writePointers[1][index] = eqBuffer[1];
+                outputAccumulator += numReadSamples / playbackRate;
+                numOutputSamples = static_cast<int>(outputAccumulator);
+                outputAccumulator -= numOutputSamples;
+                stretchOutL.assign(numOutputSamples, 0.f);
+                stretchOutR.assign(numOutputSamples, 0.f);
+                float* stretchInputs[]  = { stretchInL.data(), stretchInR.data() };
+                float* stretchOutputs[] = { stretchOutL.data(), stretchOutR.data() };
+                stretch.process(stretchInputs, static_cast<int>(numReadSamples),
+                                stretchOutputs, numOutputSamples);
             }
-            writer->writeFromAudioSampleBuffer(tempAudioBuffer, 0, numReceivedSamples);
+            else if (!isFlushed)
+            {
+                // Flush the tail (latency worth of output).
+                numOutputSamples = stretch.outputLatency();
+                stretchOutL.assign(numOutputSamples, 0.f);
+                stretchOutR.assign(numOutputSamples, 0.f);
+                float* stretchOutputs[] = { stretchOutL.data(), stretchOutR.data() };
+                stretch.flush(stretchOutputs, numOutputSamples, static_cast<float>(playbackRate));
+                isFlushed = true;
+            }
+            else
+            {
+                break;
+            }
+
+            // Write in chunks that fit the temp buffer.
+            int written = 0;
+            while (written < numOutputSamples)
+            {
+                const int chunk = std::min(kProcessBufferLength, numOutputSamples - written);
+                for (int index = 0; index < chunk; ++index)
+                {
+                    float eqBuffer[] = { stretchOutL[written + index], stretchOutR[written + index] };
+                    if (input->eqSwitch) eq.process(eqBuffer, eqBuffer);
+                    writePointers[0][index] = eqBuffer[0];
+                    writePointers[1][index] = eqBuffer[1];
+                }
+                writer->writeFromAudioSampleBuffer(tempAudioBuffer, 0, chunk);
+                written += chunk;
+            }
         }
-        
+
         {
             // add gap
             const auto numGapSamples = input->gapMSec * outputSampleRate / 1000;

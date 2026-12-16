@@ -20,7 +20,14 @@ class MelissaLoopRangeComponent : public juce::Component,
 {
 public:
     MelissaLoopRangeComponent();
-    
+
+    void setViewRange(float startRatio, float spanRatio)
+    {
+        viewStartRatio_ = startRatio;
+        viewSpanRatio_ = spanRatio;
+        repaint();
+    }
+
 private:
     // Component
     void paint(juce::Graphics& g) override;
@@ -39,6 +46,9 @@ private:
     
     MelissaModel* model_;
     float aRatio_, bRatio_;
+    float viewStartRatio_ = 0.f;
+    float viewSpanRatio_ = 1.f;
+    float ratioToX(float ratio) const { return (ratio - viewStartRatio_) / viewSpanRatio_ * getWidth(); }
     float mouseClickXRatio_;
     bool mouseOnLoopStartEdge_, mouseOnLoopEndEdge_;
     bool draggingLoopStart_;

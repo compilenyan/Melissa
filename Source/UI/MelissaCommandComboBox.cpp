@@ -53,6 +53,8 @@ static const TitleAndCommandList commandList[kNumOfCommandCategories] =
             { "PlaybackPosition_Minus1Sec", kCommandType_Switch },
             { "PlaybackPosition_Plus5Sec", kCommandType_Switch },
             { "PlaybackPosition_Minus5Sec", kCommandType_Switch },
+            { "WaveformZoomIn", kCommandType_Switch },
+            { "WaveformZoomOut", kCommandType_Switch },
         }
     },
     {
@@ -94,6 +96,11 @@ static const TitleAndCommandList commandList[kNumOfCommandCategories] =
             { "SetSpeed_Minus1", kCommandType_Switch },
             { "ResetSpeed", kCommandType_Switch },
             
+            { "SetSpeedPreset_10", kCommandType_Switch },
+            { "SetSpeedPreset_15", kCommandType_Switch },
+            { "SetSpeedPreset_20", kCommandType_Switch },
+            { "SetSpeedPreset_25", kCommandType_Switch },
+            { "SetSpeedPreset_30", kCommandType_Switch },
             { "SetSpeedPreset_40", kCommandType_Switch },
             { "SetSpeedPreset_50", kCommandType_Switch },
             { "SetSpeedPreset_60", kCommandType_Switch },

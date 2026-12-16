@@ -94,11 +94,12 @@ public:
     void  setEqSwitch(bool on);
     bool  getEqSwitch() { return eqSwitch_; }
     void  setEqFreq(size_t band, float freq);
-    float getEqFreq(size_t band) { return eqFreq_; }
+    float getEqFreq(size_t band) { return (band < kNumOfGraphicEqBands) ? eqFreq_[band] : 0.f; }
     void  setEqGain(size_t band, float gain);
-    float getEqGain(size_t band) { return eqGain_; }
+    float getEqGain(size_t band) { return (band < kNumOfGraphicEqBands) ? eqGain_[band] : 0.f; }
     void  setEqQ(size_t band, float eqQ);
-    float getEqQ(size_t band) { return eqQ_; }
+    float getEqQ(size_t band) { return (band < kNumOfGraphicEqBands) ? eqQ_[band] : 0.f; }
+    void  resetEqBands();
     
     // Part
     void setPlayPart(PlayPart playPart);
@@ -154,9 +155,9 @@ private:
     juce::String filePath_;
     OutputMode outputMode_;
     bool eqSwitch_;
-    float eqFreq_;
-    float eqGain_;
-    float eqQ_;
+    float eqFreq_[kNumOfGraphicEqBands];
+    float eqGain_[kNumOfGraphicEqBands];
+    float eqQ_[kNumOfGraphicEqBands];
     PlayPart playPart_;
     float customPartVolume_[kNumCustomPartVolumes];
     float mainVolume_;

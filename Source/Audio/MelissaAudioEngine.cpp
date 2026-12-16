@@ -5,6 +5,7 @@
 //  Copyright(c) 2020 Masaki Ono
 //
 
+#include <cassert>
 #include <cmath>
 #include <iostream>
 #include <limits.h>
@@ -95,86 +96,150 @@ private:
 
 
 MelissaEqualizer::MelissaEqualizer() :
-shouldUpdateCoefs_(true)
+sampleRate_(48000.f)
 {
-    sampleRate_ = 48000;
-    freq_ = 500;
-    q_ = 7.f;
-    gainDb_ = 0.f;
+    for (size_t band = 0; band < kNumOfGraphicEqBands; ++band)
+    {
+        bands_[band].freq = graphicEqFreqs[band];
+        bands_[band].gainDb = 0.f;
+        bands_[band].q = kGraphicEqQ;
+    }
     reset();
 }
 
 void MelissaEqualizer::reset()
 {
-    for (size_t chIndex = 0; chIndex < kNumOfChs; ++chIndex)
+    for (auto& band : bands_)
     {
-        std::fill(z_[chIndex], z_[chIndex] + kNumOfZs_, 0.f);
+        band.x1[0] = band.x1[1] = band.x2[0] = band.x2[1] = 0.f;
+        band.y1[0] = band.y1[1] = band.y2[0] = band.y2[1] = 0.f;
     }
 }
 
-void MelissaEqualizer::updateCoefs()
+void MelissaEqualizer::updateCoefs(size_t bandIndex)
 {
-    const float gain = pow(10, abs(gainDb_) / 20.f) * ((gainDb_ > 0) ? 1 : -1);
-    const float omega = 2.f * M_PI *  freq_ / sampleRate_;
-    const float alpha = sin(omega) * sinh(log(2.f) / 2.f * q_ * omega / sin(omega));
-    const float A     = pow(10.f, (gain / 40.f) );
-     
-    a[0] =  1.0f + alpha / A;
-    a[1] = -2.0f * cos(omega);
-    a[2] =  1.0f - alpha / A ;
-    b[0] =  1.0f + alpha * A ;
-    b[1] = -2.0f * cos(omega);
-    b[2] =  1.0f - alpha * A ;
-    
-    shouldUpdateCoefs_ = false;
+    auto& band = bands_[bandIndex];
+
+    const float maxFreq = sampleRate_ * 0.45f;
+    const float freq = (band.freq < 10.f) ? 10.f : ((maxFreq < band.freq) ? maxFreq : band.freq);
+    const float omega = 2.f * static_cast<float>(M_PI) * freq / sampleRate_;
+    const float cosOmega = cosf(omega);
+    const float sinOmega = sinf(omega);
+    const float A = powf(10.f, band.gainDb / 40.f);
+
+    float b0, b1, b2, a0, a1, a2;
+
+    if (bandIndex == 0)
+    {
+        // Low shelf (S = 1)
+        const float alpha = sinOmega * 0.5f * sqrtf(2.f);
+        const float twoSqrtAAlpha = 2.f * sqrtf(A) * alpha;
+        b0 = A * ((A + 1.f) - (A - 1.f) * cosOmega + twoSqrtAAlpha);
+        b1 = 2.f * A * ((A - 1.f) - (A + 1.f) * cosOmega);
+        b2 = A * ((A + 1.f) - (A - 1.f) * cosOmega - twoSqrtAAlpha);
+        a0 = (A + 1.f) + (A - 1.f) * cosOmega + twoSqrtAAlpha;
+        a1 = -2.f * ((A - 1.f) + (A + 1.f) * cosOmega);
+        a2 = (A + 1.f) + (A - 1.f) * cosOmega - twoSqrtAAlpha;
+    }
+    else if (bandIndex == kNumOfGraphicEqBands - 1)
+    {
+        // High shelf (S = 1)
+        const float alpha = sinOmega * 0.5f * sqrtf(2.f);
+        const float twoSqrtAAlpha = 2.f * sqrtf(A) * alpha;
+        b0 = A * ((A + 1.f) + (A - 1.f) * cosOmega + twoSqrtAAlpha);
+        b1 = -2.f * A * ((A - 1.f) + (A + 1.f) * cosOmega);
+        b2 = A * ((A + 1.f) + (A - 1.f) * cosOmega - twoSqrtAAlpha);
+        a0 = (A + 1.f) - (A - 1.f) * cosOmega + twoSqrtAAlpha;
+        a1 = 2.f * ((A - 1.f) - (A + 1.f) * cosOmega);
+        a2 = (A + 1.f) - (A - 1.f) * cosOmega - twoSqrtAAlpha;
+    }
+    else
+    {
+        // Peaking
+        const float alpha = sinOmega / (2.f * band.q);
+        b0 = 1.f + alpha * A;
+        b1 = -2.f * cosOmega;
+        b2 = 1.f - alpha * A;
+        a0 = 1.f + alpha / A;
+        a1 = -2.f * cosOmega;
+        a2 = 1.f - alpha / A;
+    }
+
+    band.b0 = b0 / a0;
+    band.b1 = b1 / a0;
+    band.b2 = b2 / a0;
+    band.a1 = a1 / a0;
+    band.a2 = a2 / a0;
+    band.shouldUpdateCoefs = false;
 }
 
 void MelissaEqualizer::process(float* inBuffer, float* outBuffer)
 {
-    if (shouldUpdateCoefs_) updateCoefs();
-    
-    for (size_t chIndex = 0; chIndex < 2; ++chIndex)
+    float signal[2] = { inBuffer[0], inBuffer[1] };
+
+    for (size_t bandIndex = 0; bandIndex < kNumOfGraphicEqBands; ++bandIndex)
     {
-        const float signalIn = inBuffer[chIndex];
-        outBuffer[chIndex] = (b[0] / a[0]) * signalIn
-                           + (b[1] / a[0]) * z_[chIndex][0]
-                           + (b[2] / a[0]) * z_[chIndex][1]
-                           - (a[1] / a[0]) * z_[chIndex][2]
-                           - (a[2] / a[0]) * z_[chIndex][3];
-        
-        z_[chIndex][1] = z_[chIndex][0];
-        z_[chIndex][0] = signalIn;
-        z_[chIndex][3] = z_[chIndex][2];
-        z_[chIndex][2] = outBuffer[chIndex];
+        auto& band = bands_[bandIndex];
+        if (band.shouldUpdateCoefs) updateCoefs(bandIndex);
+
+        for (size_t ch = 0; ch < 2; ++ch)
+        {
+            const float in = signal[ch];
+            const float out = band.b0 * in + band.b1 * band.x1[ch] + band.b2 * band.x2[ch]
+                            - band.a1 * band.y1[ch] - band.a2 * band.y2[ch];
+            band.x2[ch] = band.x1[ch];
+            band.x1[ch] = in;
+            band.y2[ch] = band.y1[ch];
+            band.y1[ch] = out;
+            signal[ch] = out;
+        }
     }
+
+    // Light soft clipping after the EQ so large boosts do not clip harshly.
+    for (size_t ch = 0; ch < 2; ++ch)
+    {
+        const float x = signal[ch];
+        const float ax = std::abs(x);
+        if (ax > 0.8f)
+        {
+            const float sign = (x < 0.f) ? -1.f : 1.f;
+            signal[ch] = sign * (0.8f + 0.2f * std::tanh((ax - 0.8f) / 0.2f));
+        }
+    }
+
+    outBuffer[0] = signal[0];
+    outBuffer[1] = signal[1];
 }
 
 void MelissaEqualizer::setSampleRate(float sampleRate)
 {
     sampleRate_ = sampleRate;
-    shouldUpdateCoefs_ = true;
+    for (auto& band : bands_) band.shouldUpdateCoefs = true;
 }
 
-void MelissaEqualizer::setFreq(float freq)
+void MelissaEqualizer::setFreq(size_t band, float freq)
 {
-    freq_ = freq;
-    shouldUpdateCoefs_ = true;
+    if (band >= kNumOfGraphicEqBands) return;
+    bands_[band].freq = freq;
+    bands_[band].shouldUpdateCoefs = true;
 }
 
-void MelissaEqualizer::setGain(float gain)
+void MelissaEqualizer::setGain(size_t band, float gainDb)
 {
-    gainDb_ = gain;
-    shouldUpdateCoefs_ = true;
+    if (band >= kNumOfGraphicEqBands) return;
+    bands_[band].gainDb = gainDb;
+    bands_[band].shouldUpdateCoefs = true;
 }
 
-void MelissaEqualizer::setQ(float q)
+void MelissaEqualizer::setQ(size_t band, float q)
 {
-    q_ = q;
-    shouldUpdateCoefs_ = true;
+    if (band >= kNumOfGraphicEqBands) return;
+    bands_[band].q = q;
+    bands_[band].shouldUpdateCoefs = true;
 }
 
 MelissaAudioEngine::MelissaAudioEngine() :
-model_(MelissaModel::getInstance()), dataSource_(MelissaDataSource::getInstance()), soundTouch_(make_unique<soundtouch::SoundTouch>()), playbackStatus_(kPlaybackStatus_Stop), playbackMode_(kPlaybackMode_LoopOneSong), originalSampleRate_(48000), originalBufferLength_(0), outputSampleRate_(48000),
+model_(MelissaModel::getInstance()), dataSource_(MelissaDataSource::getInstance()), stretch_(make_unique<signalsmith::stretch::SignalsmithStretch<float>>()), playbackStatus_(kPlaybackStatus_Stop), playbackMode_(kPlaybackMode_LoopOneSong), originalSampleRate_(48000), originalBufferLength_(0), outputSampleRate_(48000),
 aIndex_(0), bIndex_(0), processStartIndex_(0), readIndex_(0), playingPosMSec_(0.f), speed_(100), processingSpeed_(1.f), semitone_(0), volume_(1.f), needToReset_(true), loop_(true), shouldProcess_(true),
 #if defined(ENABLE_SPEED_TRAINING)
 count_(0), speedMode_(kSpeedMode_Basic), speedIncStart_(100), speedIncPer_(10), speedIncValue_(1), speedIncGoal_(100),
@@ -317,64 +382,78 @@ void MelissaAudioEngine::process()
 {
     if (dataSource_->getBufferLength() == 0 || sampleIndexStretcher_ == nullptr) return;
     if (needToReset_) resetProcessedBuffer();
-    
-    uint32_t receivedSampleSize = soundTouch_->receiveSamples(bufferForSoundTouch_, processLength_);
-    while (receivedSampleSize == 0)
+
+    // Signalsmith Stretch is push-type: the input/output frame ratio is the
+    // playback rate (sample-rate conversion x speed). A fractional
+    // accumulator keeps the average ratio exact.
+    stretchInputAccumulator_ += static_cast<double>(processLength_) * processingSpeed_;
+    int numInputFrames = static_cast<int>(stretchInputAccumulator_);
+    stretchInputAccumulator_ -= numInputFrames;
+    if (numInputFrames < 1) numInputFrames = 1;
+
+    stretchInL_.assign(numInputFrames, 0.f);
+    stretchInR_.assign(numInputFrames, 0.f);
+
+    int filled = 0;
+    while (filled < numInputFrames)
     {
-        int numSamplesToRead = 0;
-        
-        const size_t readStartIndex = readIndex_;
-        for (size_t iSample = 0; iSample < processLength_; ++iSample)
+        if (readIndex_ > bIndex_)
         {
-            if (readIndex_ > bIndex_)
+            if (loop_)
             {
-                if (loop_)
-                {
-                    readIndex_ = aIndex_;
-                    break;
+                readIndex_ = aIndex_;
 #if defined(ENABLE_SPEED_TRAINING)
-                    ++count_;
-                    
-                    if (speedMode_ == kSpeedMode_Training && speedIncPer_ != 0)
-                    {
-                        const auto fsConvPitch = static_cast<float>(originalSampleRate_) / outputSampleRate_;
-                        currentSpeed_ = speed_ + (count_ / speedIncPer_) * speedIncValue_;
-                        if (currentSpeed_ > speedIncGoal_) currentSpeed_ = speedIncGoal_;
-                        soundTouch_->setTempo(fsConvPitch * currentSpeed_ / 100.f);
-                    }
-#endif
-                }
-                else
+                ++count_;
+                if (speedMode_ == kSpeedMode_Training && speedIncPer_ != 0)
                 {
-                    shouldProcess_ = false;
+                    currentSpeed_ = speed_ + (count_ / speedIncPer_) * speedIncValue_;
+                    if (currentSpeed_ > speedIncGoal_) currentSpeed_ = speedIncGoal_;
+                    processingSpeed_ = static_cast<float>(originalSampleRate_) / outputSampleRate_ * (currentSpeed_ / 100.f);
                 }
+#endif
             }
-            mutex_.lock();
-            sampleIndexStretcher_->putSampleIndex(readIndex_);
-            mutex_.unlock();
-            ++numSamplesToRead;
-            ++readIndex_;
+            else
+            {
+                shouldProcess_ = false;
+                // Pad the rest with silence; the position stays at the end.
+                mutex_.lock();
+                for (int i = filled; i < numInputFrames; ++i)
+                {
+                    sampleIndexStretcher_->putSampleIndex(bIndex_);
+                }
+                mutex_.unlock();
+                filled = numInputFrames;
+                break;
+            }
         }
-        
-        float lCh[processLength_];
-        float rCh[processLength_];
-        float* readAudio[] = { lCh, rCh };
-        if (shouldProcess_) dataSource_->readBuffer(MelissaDataSource::kReader_Playback, readStartIndex, numSamplesToRead, playPart_, readAudio);
-        
-        for (int sampleIndex = 0; sampleIndex < numSamplesToRead; ++sampleIndex)
+
+        const size_t segment = std::min<size_t>(static_cast<size_t>(numInputFrames - filled),
+                                                 (bIndex_ - readIndex_) + 1);
+        float* readAudio[] = { stretchInL_.data() + filled, stretchInR_.data() + filled };
+        dataSource_->readBuffer(MelissaDataSource::kReader_Playback, readIndex_, static_cast<int>(segment), playPart_, readAudio);
+
+        mutex_.lock();
+        for (size_t i = 0; i < segment; ++i)
         {
-            bufferForSoundTouch_[sampleIndex * 2 + 0] = lCh[sampleIndex];
-            bufferForSoundTouch_[sampleIndex * 2 + 1] = rCh[sampleIndex];
+            sampleIndexStretcher_->putSampleIndex(readIndex_ + i);
         }
-        
-        soundTouch_->putSamples(bufferForSoundTouch_, numSamplesToRead);
-        receivedSampleSize = soundTouch_->receiveSamples(bufferForSoundTouch_, processLength_);
+        mutex_.unlock();
+
+        readIndex_ += segment;
+        filled += static_cast<int>(segment);
     }
-    
+
+    stretchOutL_.assign(processLength_, 0.f);
+    stretchOutR_.assign(processLength_, 0.f);
+    float* stretchInputs[]  = { stretchInL_.data(), stretchInR_.data() };
+    float* stretchOutputs[] = { stretchOutL_.data(), stretchOutR_.data() };
+    stretch_->process(stretchInputs, numInputFrames, stretchOutputs, static_cast<int>(processLength_));
+
     mutex_.lock();
-    for (size_t iSample = 0; iSample < receivedSampleSize * 2; ++iSample)
+    for (size_t iSample = 0; iSample < processLength_; ++iSample)
     {
-        processedBufferQue_.emplace_back(bufferForSoundTouch_[iSample]);
+        processedBufferQue_.emplace_back(stretchOutL_[iSample]);
+        processedBufferQue_.emplace_back(stretchOutR_[iSample]);
     }
     mutex_.unlock();
 }
@@ -398,25 +477,24 @@ void MelissaAudioEngine::resetProcessedBuffer()
 {
     mutex_.lock();
 
-    const auto fsConvPitch = static_cast<float>(originalSampleRate_) / outputSampleRate_;
-    
-    soundTouch_->clear();
-    soundTouch_->setChannels(2);
-    soundTouch_->setSampleRate(originalSampleRate_);
-    soundTouch_->setTempo(fsConvPitch * currentSpeed_ / 100.f);
-    soundTouch_->setPitch(fsConvPitch * exp(0.69314718056 * semitone_ / 12.f));
     processingSpeed_ = static_cast<float>(originalSampleRate_) / outputSampleRate_ * (currentSpeed_ / 100.f);
     sampleIndexStretcher_->setSpeed(processingSpeed_);
-    
+    stretchInputAccumulator_ = 0.0;
+
+    // Configure for the output sample rate; pitch shift is a pure transpose
+    // (sample-rate conversion is already in the input/output frame ratio).
+    stretch_->presetDefault(2, static_cast<float>(outputSampleRate_));
+    stretch_->setTransposeSemitones(semitone_);
+
     processedBufferQue_.clear();
     timeQue_.clear();
-    
+
     playingPosMSec_ = static_cast<float>(processStartIndex_) / originalSampleRate_ * 1000.f;
     if (processStartIndex_ < aIndex_ || bIndex_ < processStartIndex_) processStartIndex_ = aIndex_;
     readIndex_ = processStartIndex_;
     needToReset_ = false;
     shouldProcess_ = true;
-    
+
     if (playbackMode_ == kPlaybackMode_LoopOneSong)
     {
         loop_ = true;
@@ -427,10 +505,48 @@ void MelissaAudioEngine::resetProcessedBuffer()
         loop_ = !loopRangeWholeSong;
     }
     status_ = kStatus_Playing;
-    
+
 #if defined(ENABLE_SPEED_TRAINING)
     count_ = 0;
 #endif
+
+    // Prime the stretcher with the audio just before the start position so
+    // the first output is already aligned (no long fade-in at slow speeds).
+    // When looping from A, the preceding audio wraps around from B.
+    if (originalBufferLength_ > 0)
+    {
+        const int seekLength = stretch_->seekLength();
+        std::vector<float> primeL(seekLength, 0.f), primeR(seekLength, 0.f);
+        int remaining = seekLength;
+        size_t primeEnd = processStartIndex_; // exclusive
+        while (remaining > 0)
+        {
+            size_t segStart;
+            size_t segLength;
+            if (primeEnd > aIndex_)
+            {
+                segLength = std::min<size_t>(static_cast<size_t>(remaining), primeEnd - aIndex_);
+                segStart = primeEnd - segLength;
+            }
+            else if (loop_ && bIndex_ > aIndex_)
+            {
+                segLength = std::min<size_t>(static_cast<size_t>(remaining), (bIndex_ - aIndex_) + 1);
+                segStart = (bIndex_ + 1) - segLength;
+            }
+            else
+            {
+                break; // leave the rest as silence padding
+            }
+            const int offset = remaining - static_cast<int>(segLength);
+            float* primeAudio[] = { primeL.data() + offset, primeR.data() + offset };
+            dataSource_->readBuffer(MelissaDataSource::kReader_Playback, segStart, static_cast<int>(segLength), playPart_, primeAudio);
+            remaining -= static_cast<int>(segLength);
+            primeEnd = segStart;
+            if (!loop_ && primeEnd <= aIndex_) break;
+        }
+        float* primeInputs[] = { primeL.data(), primeR.data() };
+        stretch_->seek(primeInputs, seekLength, processingSpeed_);
+    }
 
     mutex_.unlock();
 }
@@ -588,17 +704,17 @@ void MelissaAudioEngine::eqSwitchChanged(bool on)
 
 void MelissaAudioEngine::eqFreqChanged(size_t band, float freq)
 {
-    eq_->setFreq(freq);
+    eq_->setFreq(band, freq);
 }
 
 void MelissaAudioEngine::eqGainChanged(size_t band, float gain)
 {
-    eq_->setGain(gain);
+    eq_->setGain(band, gain);
 }
 
 void MelissaAudioEngine::eqQChanged(size_t band, float q)
 {
-    eq_->setQ(q);
+    eq_->setQ(band, q);
 }
 
 void MelissaAudioEngine::playPartChanged(PlayPart playPart)
