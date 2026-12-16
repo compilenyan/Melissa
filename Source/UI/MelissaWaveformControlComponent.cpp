@@ -580,18 +580,31 @@ void MelissaWaveformControlComponent::mouseWheel(float deltaX, float deltaY, boo
         // Shift + wheel: zoom around the mouse position.
         const float zoomDelta = deltaY + deltaX;
         if (zoomDelta == 0.f) return;
-        const float factor = (zoomDelta > 0.f) ? 0.8f : 1.25f;
-        const float newSpan = std::clamp(viewSpanRatio_ * factor, 1.f / 64.f, 1.f);
-        const float mouseViewX = (viewSpanRatio_ > 0.f) ? (xRatio - viewStartRatio_) / viewSpanRatio_ : 0.5f;
-        viewSpanRatio_ = newSpan;
-        viewStartRatio_ = xRatio - mouseViewX * viewSpanRatio_;
-        followPlaying_ = false;
-        applyViewRange();
+        zoomAround(xRatio, (zoomDelta > 0.f) ? 0.8f : 1.25f);
         return;
     }
 
-    // Wheel / trackpad: horizontal scroll of the zoomed view.
+    // Wheel / trackpad two-finger scroll: horizontal scroll of the
+    // zoomed view.
     scrollViewBy(-(deltaX + deltaY) * viewSpanRatio_ * 0.5f);
+}
+
+void MelissaWaveformControlComponent::zoomAround(float xRatio, float spanFactor)
+{
+    if (spanFactor <= 0.f) return;
+    const float newSpan = std::clamp(viewSpanRatio_ * spanFactor, 1.f / 64.f, 1.f);
+    const float mouseViewX = (viewSpanRatio_ > 0.f) ? (xRatio - viewStartRatio_) / viewSpanRatio_ : 0.5f;
+    viewSpanRatio_ = newSpan;
+    viewStartRatio_ = xRatio - mouseViewX * viewSpanRatio_;
+    followPlaying_ = false;
+    applyViewRange();
+}
+
+void MelissaWaveformControlComponent::mouseMagnify(float scaleFactor, float xRatio)
+{
+    // Trackpad pinch: scaleFactor > 1 enlarges (zoom in).
+    if (scaleFactor <= 0.f) return;
+    zoomAround(xRatio, 1.f / scaleFactor);
 }
 
 void MelissaWaveformControlComponent::arrangeMarkers() const

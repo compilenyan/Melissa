@@ -58,6 +58,13 @@ void MelissaWaveformMouseEventComponent::mouseWheelMove(const MouseEvent& event,
     for (auto&& l : listeners_) l->mouseWheel(wheel.deltaX, wheel.deltaY, event.mods.isShiftDown(), xRatio);
 }
 
+void MelissaWaveformMouseEventComponent::mouseMagnify(const MouseEvent& event, float scaleFactor)
+{
+    // Trackpad pinch gesture (macOS).
+    const float xRatio = toSongRatio(std::clamp(event.x / static_cast<float>(getWidth()), 0.f, 1.f));
+    for (auto&& l : listeners_) l->mouseMagnify(scaleFactor, xRatio);
+}
+
 void MelissaWaveformMouseEventComponent::mouseEnter(const MouseEvent& event)
 {
     const float xRatio = toSongRatio(std::clamp(event.x / static_cast<float>(getWidth()), 0.f, 1.f));

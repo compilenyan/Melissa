@@ -46,6 +46,7 @@ public:
     void mouseDown(float xRatio, bool isLeft) override;
     void mouseDrag(float xRatio) override;
     void mouseWheel(float deltaX, float deltaY, bool shiftDown, float xRatio) override;
+    void mouseMagnify(float scaleFactor, float xRatio) override;
     
 private:
     static MelissaWaveformControlComponent* activeInstance_;
@@ -57,6 +58,7 @@ private:
     bool followPlaying_ = true;
     void applyViewRange();
     void scrollViewBy(float deltaRatio);
+    void zoomAround(float xRatio, float spanFactor);
     float ratioToViewX(float ratio) const
     {
         return (ratio - viewStartRatio_) / viewSpanRatio_;
