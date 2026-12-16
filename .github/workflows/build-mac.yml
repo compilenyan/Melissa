@@ -38,7 +38,7 @@ jobs:
 
       - name: Verify architecture and minimum macOS version
         run: |
-          APP=$(find build -name "Melissa Lite.app" -type d | head -n 1)
+          APP=$(find . -name "Melissa Lite.app" -type d | head -n 1)
           echo "App: $APP"
           BIN="$APP/Contents/MacOS/Melissa Lite"
           lipo -info "$BIN"
@@ -46,7 +46,7 @@ jobs:
 
       - name: Package .app as zip
         run: |
-          APP=$(find build -name "Melissa Lite.app" -type d | head -n 1)
+          APP=$(find . -name "Melissa Lite.app" -type d | head -n 1)
           ditto -c -k --keepParent "$APP" Melissa_Lite_mod.zip
           ls -lh Melissa_Lite_mod.zip
 
