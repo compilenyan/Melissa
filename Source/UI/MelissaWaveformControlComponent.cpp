@@ -388,6 +388,7 @@ void MelissaWaveformControlComponent::applyViewRange()
 
 void MelissaWaveformControlComponent::zoomInImpl()
 {
+    followPlaying_ = true;
     const float center = std::clamp(playingPosRatio_, 0.f, 1.f);
     viewSpanRatio_ = std::max(viewSpanRatio_ * 0.5f, 1.f / 64.f);
     viewStartRatio_ = center - viewSpanRatio_ * 0.5f;
@@ -396,6 +397,7 @@ void MelissaWaveformControlComponent::zoomInImpl()
 
 void MelissaWaveformControlComponent::zoomOutImpl()
 {
+    followPlaying_ = true;
     const float center = viewStartRatio_ + viewSpanRatio_ * 0.5f;
     viewSpanRatio_ = std::min(viewSpanRatio_ * 2.f, 1.f);
     viewStartRatio_ = center - viewSpanRatio_ * 0.5f;
@@ -424,11 +426,19 @@ void MelissaWaveformControlComponent::setPlayPosition(float ratio)
 {
     playingPosRatio_ = ratio;
     waveformView_->setPlayPosition(ratio);
-    // Follow the playing position when it leaves the zoomed view.
-    if (viewSpanRatio_ < 1.f && (ratio < viewStartRatio_ || viewStartRatio_ + viewSpanRatio_ < ratio))
+    // Follow the playing position when it leaves the zoomed view, unless
+    // the user scrolled away manually. A seek while paused/stopped always
+    // brings the view back to the playing position.
+    const bool outsideView = (ratio < viewStartRatio_ || viewStartRatio_ + viewSpanRatio_ < ratio);
+    if (viewSpanRatio_ < 1.f && outsideView)
     {
-        viewStartRatio_ = ratio - viewSpanRatio_ * 0.5f;
-        applyViewRange();
+        const bool isPlaying = (MelissaModel::getInstance()->getPlaybackStatus() == kPlaybackStatus_Playing);
+        if (followPlaying_ || !isPlaying)
+        {
+            followPlaying_ = true;
+            viewStartRatio_ = ratio - viewSpanRatio_ * 0.5f;
+            applyViewRange();
+        }
     }
 }
 
@@ -466,6 +476,7 @@ void MelissaWaveformControlComponent::songChanged(const String& filePath, size_t
 {
     viewStartRatio_ = 0.f;
     viewSpanRatio_ = 1.f;
+    followPlaying_ = true;
     applyViewRange();
     timeSec_ = static_cast<float>(bufferLength) / sampleRate;
     waveformView_->loadWaveform();
@@ -529,9 +540,58 @@ void MelissaWaveformControlComponent::markerUpdated()
 
 void MelissaWaveformControlComponent::mouseDown(float xRatio, bool isLeft)
 {
-    if (isLeft) return;
-    
+    if (isLeft)
+    {
+        // Clicking to seek / select a loop range re-enables following.
+        followPlaying_ = true;
+        return;
+    }
+
     MelissaDataSource::getInstance()->addDefaultMarker(xRatio);
+}
+
+void MelissaWaveformControlComponent::scrollViewBy(float deltaRatio)
+{
+    if (viewSpanRatio_ >= 1.f || deltaRatio == 0.f) return;
+    followPlaying_ = false;
+    viewStartRatio_ += deltaRatio;
+    applyViewRange();
+}
+
+void MelissaWaveformControlComponent::mouseDrag(float xRatio)
+{
+    // Auto-scroll when dragging (e.g. extending the loop range) beyond
+    // the visible edges of the zoomed view.
+    if (viewSpanRatio_ >= 1.f) return;
+    if (xRatio < viewStartRatio_)
+    {
+        scrollViewBy(xRatio - viewStartRatio_);
+    }
+    else if (viewStartRatio_ + viewSpanRatio_ < xRatio)
+    {
+        scrollViewBy(xRatio - (viewStartRatio_ + viewSpanRatio_));
+    }
+}
+
+void MelissaWaveformControlComponent::mouseWheel(float deltaX, float deltaY, bool shiftDown, float xRatio)
+{
+    if (shiftDown)
+    {
+        // Shift + wheel: zoom around the mouse position.
+        const float zoomDelta = deltaY + deltaX;
+        if (zoomDelta == 0.f) return;
+        const float factor = (zoomDelta > 0.f) ? 0.8f : 1.25f;
+        const float newSpan = std::clamp(viewSpanRatio_ * factor, 1.f / 64.f, 1.f);
+        const float mouseViewX = (viewSpanRatio_ > 0.f) ? (xRatio - viewStartRatio_) / viewSpanRatio_ : 0.5f;
+        viewSpanRatio_ = newSpan;
+        viewStartRatio_ = xRatio - mouseViewX * viewSpanRatio_;
+        followPlaying_ = false;
+        applyViewRange();
+        return;
+    }
+
+    // Wheel / trackpad: horizontal scroll of the zoomed view.
+    scrollViewBy(-(deltaX + deltaY) * viewSpanRatio_ * 0.5f);
 }
 
 void MelissaWaveformControlComponent::arrangeMarkers() const

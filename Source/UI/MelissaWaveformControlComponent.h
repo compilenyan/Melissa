@@ -44,13 +44,19 @@ public:
     
     // MelissaWaveformMouseEventListener
     void mouseDown(float xRatio, bool isLeft) override;
+    void mouseDrag(float xRatio) override;
+    void mouseWheel(float deltaX, float deltaY, bool shiftDown, float xRatio) override;
     
 private:
     static MelissaWaveformControlComponent* activeInstance_;
     float viewStartRatio_ = 0.f;
     float viewSpanRatio_ = 1.f;
     float playingPosRatio_ = 0.f;
+    // When the user scrolls the zoomed view manually, stop following the
+    // playing position until the next seek / zoom / song change.
+    bool followPlaying_ = true;
     void applyViewRange();
+    void scrollViewBy(float deltaRatio);
     float ratioToViewX(float ratio) const
     {
         return (ratio - viewStartRatio_) / viewSpanRatio_;

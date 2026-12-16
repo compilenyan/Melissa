@@ -289,6 +289,7 @@ MainComponent::~MainComponent()
     metronomeOnOffButton_->setLookAndFeel(nullptr);
     eqSwitchButton_->setLookAndFeel(nullptr);
     eqResetButton_->setLookAndFeel(nullptr);
+    eqPresetButton_->setLookAndFeel(nullptr);
 #if defined(ENABLE_SPEED_TRAINING)
     speedModeBasicToggleButton_->setLookAndFeel(nullptr);
     speedModeTrainingToggleButton_->setLookAndFeel(nullptr);
@@ -919,6 +920,13 @@ void MainComponent::createUI()
             }
         };
         componentToAdd->addAndMakeVisible(eqResetButton_.get());
+
+        eqPresetButton_ = std::make_unique<TextButton>();
+        eqPresetButton_->setButtonText(TRANS("eq_preset"));
+        eqPresetButton_->setTooltip(TRANS("eq_preset_tooltip"));
+        eqPresetButton_->setLookAndFeel(&simpleTextButtonLaf_);
+        eqPresetButton_->onClick = [this]() { showEqPresetMenu(); };
+        componentToAdd->addAndMakeVisible(eqPresetButton_.get());
 
         for (size_t bandIndex = 0; bandIndex < kNumOfEqBands; ++bandIndex)
         {
@@ -1655,6 +1663,8 @@ void MainComponent::resized_Desktop()
             eqSwitchButton_->setBounds(10, 5, 40, 20);
             const int resetWidth = 70;
             eqResetButton_->setBounds(section->getWidth() - resetWidth - 10, 2, resetWidth, 24);
+            const int presetWidth = 90;
+            eqPresetButton_->setBounds(eqResetButton_->getX() - presetWidth - 6, 2, presetWidth, 24);
 
             const int sliderAreaX = 8;
             const int sliderAreaWidth = section->getWidth() - sliderAreaX * 2;
@@ -2308,6 +2318,98 @@ void MainComponent::next()
 void MainComponent::resetLoop()
 {
     model_->setLoopPosRatio(0.f, 1.f);
+}
+
+void MainComponent::applyEqPresetGains(const float* gains)
+{
+    model_->setEqSwitch(true);
+    for (size_t bandIndex = 0; bandIndex < kNumOfEqBands; ++bandIndex)
+    {
+        model_->setEqGain(bandIndex, gains[bandIndex]);
+    }
+}
+
+void MainComponent::showEqPresetMenu()
+{
+    // Built-in presets for ear-copying (31/62/125/250/500/1k/2k/4k/6k/8k/12k/16k Hz).
+    struct BuiltInPreset { const char* nameKey; float gains[kNumOfGraphicEqBands]; };
+    static const BuiltInPreset builtIns[] =
+    {
+        { "eq_preset_flat",   {   0,   0,   0,   0, 0, 0, 0, 0, 0, 0, 0, 0 } },
+        { "eq_preset_piano",  {  -6,  -4,  -2,   0, 2, 3, 4, 5, 4, 3, 2, 0 } },
+        { "eq_preset_bass",   {   6,   8,   6,   3, 0,-2,-3,-3,-2,-2, 0, 0 } },
+        { "eq_preset_vocal",  {  -8,  -6,  -4,  -2, 0, 3, 5, 6, 5, 4, 2, 0 } },
+        { "eq_preset_lowcut", { -20, -16, -10,  -4, 0, 0, 0, 0, 0, 0, 0, 0 } },
+        { "eq_preset_high",   {   0,   0,   0,   0, 0, 0, 2, 4, 6, 8, 8, 6 } },
+    };
+    constexpr int kNumBuiltIns = static_cast<int>(sizeof(builtIns) / sizeof(builtIns[0]));
+    constexpr int kIdSave = 10000;
+    constexpr int kIdUserBase = 1000;
+    constexpr int kIdDeleteBase = 2000;
+
+    PopupMenu menu;
+    for (int i = 0; i < kNumBuiltIns; ++i)
+    {
+        menu.addItem(i + 1, TRANS(builtIns[i].nameKey));
+    }
+
+    const auto& userPresets = dataSource_->eqPresets_;
+    if (!userPresets.empty())
+    {
+        menu.addSeparator();
+        menu.addSectionHeader(TRANS("eq_preset_user"));
+        for (size_t i = 0; i < userPresets.size(); ++i)
+        {
+            menu.addItem(kIdUserBase + static_cast<int>(i), userPresets[i].name_);
+        }
+    }
+
+    menu.addSeparator();
+    menu.addItem(kIdSave, TRANS("eq_preset_save"));
+    if (!userPresets.empty())
+    {
+        PopupMenu deleteMenu;
+        for (size_t i = 0; i < userPresets.size(); ++i)
+        {
+            deleteMenu.addItem(kIdDeleteBase + static_cast<int>(i), userPresets[i].name_);
+        }
+        menu.addSubMenu(TRANS("eq_preset_delete"), deleteMenu);
+    }
+
+    menu.showMenuAsync(PopupMenu::Options().withTargetComponent(eqPresetButton_.get()),
+                       [this](int result)
+    {
+        if (result >= 1 && result <= kNumBuiltIns)
+        {
+            applyEqPresetGains(builtIns[result - 1].gains);
+        }
+        else if (result >= kIdUserBase && result < kIdUserBase + static_cast<int>(dataSource_->eqPresets_.size()))
+        {
+            applyEqPresetGains(dataSource_->eqPresets_[static_cast<size_t>(result - kIdUserBase)].eqGain_);
+        }
+        else if (result >= kIdDeleteBase && result < kIdDeleteBase + static_cast<int>(dataSource_->eqPresets_.size()))
+        {
+            const auto name = dataSource_->eqPresets_[static_cast<size_t>(result - kIdDeleteBase)].name_;
+            dataSource_->removeEqPreset(name);
+            dataSource_->saveSongState();
+            dataSource_->saveSettingsFile();
+        }
+        else if (result == kIdSave)
+        {
+            float gains[kNumOfGraphicEqBands];
+            for (size_t band = 0; band < kNumOfGraphicEqBands; ++band) gains[band] = model_->getEqGain(band);
+            auto dialog = std::make_shared<MelissaInputDialog>(TRANS("eq_preset_name"), "",
+                [this, gains](const String& name)
+            {
+                const auto trimmed = name.trim();
+                if (trimmed.isEmpty()) return;
+                dataSource_->addOrUpdateEqPreset(trimmed, gains);
+                dataSource_->saveSongState();
+                dataSource_->saveSettingsFile();
+            });
+            MelissaModalDialog::show(dialog, TRANS("eq_preset_save"));
+        }
+    });
 }
 
 void MainComponent::loadPrevSong()

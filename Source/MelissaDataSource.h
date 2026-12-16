@@ -137,6 +137,20 @@ public:
         Playlist() : name_("Playlist") {}
     };
     std::vector<Playlist> playlists_;
+
+    // User EQ presets (mod): named 12-band gain sets, persisted in
+    // Settings.json under "eq_presets".
+    struct EqPreset
+    {
+        juce::String name_;
+        float eqGain_[kNumOfGraphicEqBands];
+
+        EqPreset() : eqGain_{} {}
+    };
+    std::vector<EqPreset> eqPresets_;
+
+    void addOrUpdateEqPreset(const juce::String& name, const float* gains);
+    void removeEqPreset(const juce::String& name);
     
     struct Song
     {

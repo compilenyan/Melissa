@@ -21,6 +21,7 @@ public:
     virtual void mouseDrag(float xRatio) {}
     virtual void mouseEnter(float xRatio) {}
     virtual void mouseExit(float xRatio) {}
+    virtual void mouseWheel(float /*deltaX*/, float /*deltaY*/, bool /*shiftDown*/, float /*xRatio*/) {}
 };
 
 class MelissaWaveformMouseEventComponent : public juce::Component
@@ -46,6 +47,7 @@ public:
     void mouseDrag(const juce::MouseEvent& event) override;
     void mouseEnter(const juce::MouseEvent& event) override;
     void mouseExit(const juce::MouseEvent& event) override;
+    void mouseWheelMove(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel) override;
     
 private:
     float toSongRatio(float xRatio) const

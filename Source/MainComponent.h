@@ -174,6 +174,8 @@ public:
     
     juce::var getSongSetting(juce::String fileName);
     void showAudioMidiSettingsDialog();
+    void showEqPresetMenu();
+    void applyEqPresetGains(const float* gains);
     void showShortcutDialog();
     void showAboutDialog();
     void showBPMSettingDialog();
@@ -304,6 +306,7 @@ private:
     static constexpr size_t kNumOfEqBands = kNumOfGraphicEqBands;
     std::unique_ptr<juce::ToggleButton> eqSwitchButton_;
     std::unique_ptr<juce::TextButton> eqResetButton_;
+    std::unique_ptr<juce::TextButton> eqPresetButton_;
     std::unique_ptr<juce::Slider> eqGainSliders_[kNumOfEqBands];
     std::unique_ptr<juce::Label> eqGainLabels_[kNumOfEqBands];
     std::unique_ptr<juce::Label> eqFreqLabels_[kNumOfEqBands];

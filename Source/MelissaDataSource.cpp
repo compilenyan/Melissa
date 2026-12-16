@@ -5,6 +5,7 @@
 //  Copyright(c) 2020 Masaki Ono
 //
 
+#include <algorithm>
 #include <cassert>
 
 #include "AppConfig.h"
@@ -244,6 +245,32 @@ void MelissaDataSource::loadSettingsFile(const File& file)
         }
     }
     
+    eqPresets_.clear();
+    if (settings.hasProperty("eq_presets"))
+    {
+        auto presets = settings["eq_presets"].getArray();
+        if (presets != nullptr)
+        {
+            for (auto p : *presets)
+            {
+                auto obj = p.getDynamicObject();
+                if (obj == nullptr) continue;
+                EqPreset preset;
+                preset.name_ = obj->getProperty("name").toString();
+                if (preset.name_.isEmpty()) continue;
+                auto gains = obj->getProperty("gains").getArray();
+                if (gains != nullptr)
+                {
+                    for (size_t band = 0; band < kNumOfGraphicEqBands && band < static_cast<size_t>(gains->size()); ++band)
+                    {
+                        preset.eqGain_[band] = std::clamp<float>(static_cast<float>((*gains)[static_cast<int>(band)]), kEqGainMin, kEqGainMax);
+                    }
+                }
+                eqPresets_.emplace_back(preset);
+            }
+        }
+    }
+
     songs_.clear();
     if (settings.hasProperty("songs"))
     {
@@ -428,6 +455,18 @@ void MelissaDataSource::saveSettingsFile()
         playlists.add(obj);
     }
     settings->setProperty("playlist", playlists);
+
+    Array<var> eqPresets;
+    for (auto&& preset : eqPresets_)
+    {
+        auto obj = new DynamicObject();
+        obj->setProperty("name", preset.name_);
+        Array<var> gains;
+        for (size_t band = 0; band < kNumOfGraphicEqBands; ++band) gains.add(preset.eqGain_[band]);
+        obj->setProperty("gains", gains);
+        eqPresets.add(obj);
+    }
+    settings->setProperty("eq_presets", eqPresets);
     
     Array<var> songs;
     for (auto song : songs_)
@@ -497,6 +536,29 @@ void MelissaDataSource::saveSettingsFile()
     settings->setProperty("songs", songs);
     
     settingsFile_.replaceWithText(JSON::toString(settings));
+}
+
+void MelissaDataSource::addOrUpdateEqPreset(const String& name, const float* gains)
+{
+    for (auto&& preset : eqPresets_)
+    {
+        if (preset.name_ == name)
+        {
+            for (size_t band = 0; band < kNumOfGraphicEqBands; ++band) preset.eqGain_[band] = gains[band];
+            return;
+        }
+    }
+    EqPreset preset;
+    preset.name_ = name;
+    for (size_t band = 0; band < kNumOfGraphicEqBands; ++band) preset.eqGain_[band] = gains[band];
+    eqPresets_.emplace_back(preset);
+}
+
+void MelissaDataSource::removeEqPreset(const String& name)
+{
+    eqPresets_.erase(std::remove_if(eqPresets_.begin(), eqPresets_.end(),
+                                     [&name](const EqPreset& preset) { return preset.name_ == name; }),
+                     eqPresets_.end());
 }
 
 void MelissaDataSource::initFontSettings(const String& fontName)

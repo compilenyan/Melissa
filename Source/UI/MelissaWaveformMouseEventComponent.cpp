@@ -46,8 +46,16 @@ void MelissaWaveformMouseEventComponent::MelissaWaveformMouseEventComponent::mou
 
 void MelissaWaveformMouseEventComponent::MelissaWaveformMouseEventComponent::mouseDrag(const MouseEvent& event)
 {
-    const float xRatio = toSongRatio(std::clamp(event.x / static_cast<float>(getWidth()), 0.f, 1.f));
+    // Allow dragging beyond the left/right edges so the zoomed view can
+    // auto-scroll and the loop range can extend outside the visible area.
+    const float xRatio = toSongRatio(std::clamp(event.x / static_cast<float>(getWidth()), -0.25f, 1.25f));
     for (auto&& l : listeners_) l->mouseDrag(xRatio);
+}
+
+void MelissaWaveformMouseEventComponent::mouseWheelMove(const MouseEvent& event, const MouseWheelDetails& wheel)
+{
+    const float xRatio = toSongRatio(std::clamp(event.x / static_cast<float>(getWidth()), 0.f, 1.f));
+    for (auto&& l : listeners_) l->mouseWheel(wheel.deltaX, wheel.deltaY, event.mods.isShiftDown(), xRatio);
 }
 
 void MelissaWaveformMouseEventComponent::mouseEnter(const MouseEvent& event)
