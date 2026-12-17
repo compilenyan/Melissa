@@ -9,6 +9,7 @@
 */
 
 #include "MelissaAudioEngine.h"
+#include "MelissaDataSource.h"
 #include "MelissaExporter.h"
 #include "signalsmith-stretch.h"
 #include <cmath>
@@ -127,7 +128,12 @@ void MelissaExporter::exportToFile()
         // sample-rate conversion and the speed; pitch is a pure transpose.
         const double playbackRate = fsConvPitch * input->speed / 100.0;
         signalsmith::stretch::SignalsmithStretch<float> stretch;
-        stretch.presetDefault(kNumChannels, outputSampleRate);
+        const int stretchWindowMs = clampStretchWindowMs(MelissaDataSource::getInstance()->global_.stretchWindowMs_);
+        const int stretchIntervalMs = clampStretchIntervalMs(stretchWindowMs,
+            MelissaDataSource::getInstance()->global_.stretchIntervalMs_);
+        stretch.configure(kNumChannels,
+                          static_cast<int>(outputSampleRate) * stretchWindowMs / 1000,
+                          static_cast<int>(outputSampleRate) * stretchIntervalMs / 1000);
         stretch.setTransposeSemitones(input->pitch + 12.f * std::log2(fsConvPitch)); // SR-ratio pitch compensation
         double outputAccumulator = 0.0;
         

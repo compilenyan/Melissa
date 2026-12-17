@@ -175,6 +175,8 @@ public:
     juce::var getSongSetting(juce::String fileName);
     void showAudioMidiSettingsDialog();
     void showEqPresetMenu();
+    void showStretchSettingsMenu();
+    void applyStretchSettings();
     void applyEqPresetGains(const float* gains);
     void showShortcutDialog();
     void showAboutDialog();
@@ -290,6 +292,7 @@ private:
     std::unique_ptr<juce::Viewport> speedPresetViewport_;
     std::unique_ptr<Component> speedPresetComponent_;
     std::unique_ptr<juce::TextButton> speedPresetButtons_[kNumOfSpeedPresets];
+    std::unique_ptr<juce::TextButton> stretchSettingsButton_;
 
 #if defined(ENABLE_SPEED_TRAINING)
     class SlashComponent;

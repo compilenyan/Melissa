@@ -52,6 +52,8 @@ public:
         int height_;
         juce::String device_;
         int playMode_;
+        int stretchWindowMs_;
+        int stretchIntervalMs_;
         std::map<juce::String, juce::String> shortcut_;
         juce::String uiTheme_;
         juce::String fontName_;
@@ -65,7 +67,8 @@ public:
             kNumFontSizes
         };
         
-        Global() : version_(ProjectInfo::versionString), width_(1400), height_(860), uiTheme_("System_Dark")
+        Global() : version_(ProjectInfo::versionString), width_(1400), height_(860), playMode_(0),
+            stretchWindowMs_(kStretchWindowMsDefault), stretchIntervalMs_(kStretchIntervalMsDefault), uiTheme_("System_Dark")
         {
             rootDir_ = juce::File::getSpecialLocation(juce::File::userMusicDirectory).getFullPathName();
         }

@@ -473,6 +473,12 @@ void MelissaAudioEngine::reset()
     needToReset_ = true;
 }
 
+void MelissaAudioEngine::stretchSettingsChanged()
+{
+    processStartIndex_ = playingPosMSec_ * originalSampleRate_ / 1000.f;
+    needToReset_ = true;
+}
+
 void MelissaAudioEngine::resetProcessedBuffer()
 {
     mutex_.lock();
@@ -487,7 +493,11 @@ void MelissaAudioEngine::resetProcessedBuffer()
     // compensated by the SR ratio (as the original SoundTouch code did with
     // setPitch(fsConvPitch * ...)). Without this, a 44.1kHz file played at
     // 48kHz sounds ~1.5 semitones sharp even at Original pitch.
-    stretch_->presetDefault(2, static_cast<float>(outputSampleRate_));
+    const int stretchWindowMs = clampStretchWindowMs(dataSource_->global_.stretchWindowMs_);
+    const int stretchIntervalMs = clampStretchIntervalMs(stretchWindowMs, dataSource_->global_.stretchIntervalMs_);
+    stretch_->configure(2,
+                        outputSampleRate_ * stretchWindowMs / 1000,
+                        outputSampleRate_ * stretchIntervalMs / 1000);
     const float fsConvPitch = static_cast<float>(originalSampleRate_) / outputSampleRate_;
     stretch_->setTransposeSemitones(semitone_ + 12.f * std::log2(fsConvPitch));
 

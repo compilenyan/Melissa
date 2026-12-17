@@ -13,6 +13,31 @@ static constexpr int kPitchMax = 24;
 static constexpr int kSpeedMin = 5;
 static constexpr int kSpeedMax = 200;
 
+// Signalsmith Stretch window / interval in milliseconds. The defaults match
+// SignalsmithStretch::presetDefault() (sampleRate * 0.12 / * 0.03), which
+// the mod used before these became user settings.
+static constexpr int kStretchWindowMsDefault = 120;
+static constexpr int kStretchWindowMsMin = 30;
+static constexpr int kStretchWindowMsMax = 240;
+static constexpr int kStretchIntervalMsDefault = 30;
+static constexpr int kStretchIntervalMsMin = 5;
+static constexpr int kStretchIntervalMsMax = 60;
+
+inline int clampStretchWindowMs(int windowMs)
+{
+    return windowMs < kStretchWindowMsMin ? kStretchWindowMsMin
+         : (kStretchWindowMsMax < windowMs ? kStretchWindowMsMax : windowMs);
+}
+
+inline int clampStretchIntervalMs(int windowMs, int intervalMs)
+{
+    // Keep the interval at most half the window (the default ratio is 1/4).
+    int maxIntervalMs = clampStretchWindowMs(windowMs) / 2;
+    if (kStretchIntervalMsMax < maxIntervalMs) maxIntervalMs = kStretchIntervalMsMax;
+    return intervalMs < kStretchIntervalMsMin ? kStretchIntervalMsMin
+         : (maxIntervalMs < intervalMs ? maxIntervalMs : intervalMs);
+}
+
 static constexpr int kEqFreqMin = 20;
 static constexpr int kEqFreqMax = 20000;
 

@@ -143,6 +143,11 @@ void MelissaDataSource::loadSettingsFile(const File& file)
         if (g->hasProperty("height"))   global_.height_   = g->getProperty("height");
         if (g->hasProperty("device"))   global_.device_   = g->getProperty("device");
         if (g->hasProperty("playmode")) global_.playMode_ = g->getProperty("playmode");
+        if (g->hasProperty("stretch_window_ms"))
+            global_.stretchWindowMs_ = clampStretchWindowMs(static_cast<int>(g->getProperty("stretch_window_ms")));
+        if (g->hasProperty("stretch_interval_ms"))
+            global_.stretchIntervalMs_ = clampStretchIntervalMs(global_.stretchWindowMs_,
+                static_cast<int>(g->getProperty("stretch_interval_ms")));
         
         bool shortcutRegistered = false;
         if (g->hasProperty("shortcut"))
@@ -377,6 +382,9 @@ void MelissaDataSource::saveSettingsFile()
     global->setProperty("height",   global_.height_);
     global->setProperty("device",   global_.device_);
     global->setProperty("playmode", global_.playMode_);
+    global->setProperty("stretch_window_ms", clampStretchWindowMs(global_.stretchWindowMs_));
+    global->setProperty("stretch_interval_ms",
+        clampStretchIntervalMs(global_.stretchWindowMs_, global_.stretchIntervalMs_));
     auto shortcut = new DynamicObject();
     {
         for (auto&& s : global_.shortcut_)

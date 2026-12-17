@@ -72,6 +72,9 @@ public:
     
     void reset();
     void resetProcessedBuffer();
+    // Re-configure the stretcher (window/interval settings changed) from the
+    // current playing position, like a pitch/speed change.
+    void stretchSettingsChanged();
     
     enum Status {
         kStatus_Playing,

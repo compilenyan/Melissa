@@ -290,6 +290,7 @@ MainComponent::~MainComponent()
     eqSwitchButton_->setLookAndFeel(nullptr);
     eqResetButton_->setLookAndFeel(nullptr);
     eqPresetButton_->setLookAndFeel(nullptr);
+    stretchSettingsButton_->setLookAndFeel(nullptr);
 #if defined(ENABLE_SPEED_TRAINING)
     speedModeBasicToggleButton_->setLookAndFeel(nullptr);
     speedModeTrainingToggleButton_->setLookAndFeel(nullptr);
@@ -758,6 +759,13 @@ void MainComponent::createUI()
         
         speedPresetComponent_->setSize(speedButtonWidthSum + presetButtonMargin * (kNumOfSpeedPresets - 1), controlHeight - kScrollbarThichness);
         speedPresetViewport_->setViewedComponent(speedPresetComponent_.get(), false);
+
+        stretchSettingsButton_ = make_unique<TextButton>();
+        stretchSettingsButton_->setButtonText(CharPointer_UTF8("\xe9\x9f\xb3\xe8\xb3\xaa\xe8\xa8\xad\xe5\xae\x9a")); // 音質設定
+        stretchSettingsButton_->setTooltip(CharPointer_UTF8("Signalsmith Stretch\xe3\x81\xae\xe7\xaa\x93\xe9\x95\xb7\xe3\x81\xa8\xe9\x96\x93\xe9\x9a\x94 (ms)"));
+        stretchSettingsButton_->setLookAndFeel(&simpleTextButtonLaf_);
+        stretchSettingsButton_->onClick = [this]() { showStretchSettingsMenu(); };
+        componentToAdd->addAndMakeVisible(stretchSettingsButton_.get());
         
 #if defined(ENABLE_SPEED_TRAINING)
         speedIncStartButton_ = make_unique<MelissaIncDecButton>(1, TRANS("todo"), TRANS("todo"));
@@ -1626,6 +1634,10 @@ void MainComponent::resized_Desktop()
         const int viewportWidth = std::clamp((section->getWidth() - 10) - (speedButton_->getRight() + 10), controlAWidthMin, speedPresetComponent_->getWidth());
         x = (speedButton_->getRight() + 10) + ((section->getWidth() - 10) - (speedButton_->getRight() + 10)) / 2 - viewportWidth / 2;
         speedPresetViewport_->setBounds(x, y, viewportWidth, controlHeight);
+
+        // Stretch window/interval settings at the top-right of the Speed
+        // section, mirroring the EQ preset/reset buttons.
+        stretchSettingsButton_->setBounds(section->getWidth() - 90 - 10, 2, 90, 24);
         
 #if defined(ENABLE_SPEED_TRAINING)
         x = speedModeBasicToggleButton_->getRight() + 10;
@@ -2410,6 +2422,123 @@ void MainComponent::showEqPresetMenu()
             MelissaModalDialog::show(dialog, TRANS("eq_preset_save"));
         }
     });
+}
+
+void MainComponent::applyStretchSettings()
+{
+    dataSource_->global_.stretchWindowMs_ = clampStretchWindowMs(dataSource_->global_.stretchWindowMs_);
+    dataSource_->global_.stretchIntervalMs_ = clampStretchIntervalMs(
+        dataSource_->global_.stretchWindowMs_, dataSource_->global_.stretchIntervalMs_);
+    audioEngine_->stretchSettingsChanged();
+    dataSource_->saveSettingsFile();
+}
+
+void MainComponent::showStretchSettingsMenu()
+{
+    // Pull-down with the two Signalsmith Stretch parameters (window /
+    // interval in ms), like the EQ preset menu. Values are stored in the
+    // global section of MelissaMod/Settings.json and applied to playback
+    // when a slider drag ends, on reset, and when the menu closes (which
+    // also covers values typed into the text boxes).
+    struct StretchSettingsComponent : public PopupMenu::CustomComponent
+    {
+        StretchSettingsComponent(MainComponent* owner)
+            : PopupMenu::CustomComponent(false), owner_(owner)
+        {
+            auto& global = owner_->dataSource_->global_;
+            const auto font = owner_->dataSource_->getFont(MelissaDataSource::Global::kFontSize_Small);
+
+            auto setupLabel = [&](Label& label, const char* utf8Text)
+            {
+                label.setFont(font);
+                label.setText(CharPointer_UTF8(utf8Text), dontSendNotification);
+                label.setColour(Label::textColourId, MelissaUISettings::getTextColour());
+                label.setInterceptsMouseClicks(false, false);
+                addAndMakeVisible(label);
+            };
+            setupLabel(windowLabel_, "\xe7\xaa\x93\xe9\x95\xb7");   // 窓長
+            setupLabel(intervalLabel_, "\xe9\x96\x93\xe9\x9a\x94"); // 間隔
+
+            auto setupSlider = [&](Slider& slider, int minMs, int maxMs, int stepMs, int valueMs, int defaultMs)
+            {
+                slider.setSliderStyle(Slider::LinearHorizontal);
+                slider.setTextBoxStyle(Slider::TextBoxRight, false, 64, 22);
+                slider.setRange(minMs, maxMs, stepMs);
+                slider.setNumDecimalPlacesToDisplay(0);
+                slider.setTextValueSuffix(" ms");
+                slider.setDoubleClickReturnValue(true, defaultMs);
+                slider.setValue(valueMs, dontSendNotification);
+                slider.onDragEnd = [owner]() { owner->applyStretchSettings(); };
+                addAndMakeVisible(slider);
+            };
+            setupSlider(windowSlider_, kStretchWindowMsMin, kStretchWindowMsMax, 5,
+                        clampStretchWindowMs(global.stretchWindowMs_), kStretchWindowMsDefault);
+            setupSlider(intervalSlider_, kStretchIntervalMsMin, kStretchIntervalMsMax, 1,
+                        clampStretchIntervalMs(global.stretchWindowMs_, global.stretchIntervalMs_),
+                        kStretchIntervalMsDefault);
+
+            windowSlider_.onValueChange = [this]()
+            {
+                auto& g = owner_->dataSource_->global_;
+                g.stretchWindowMs_ = clampStretchWindowMs(static_cast<int>(windowSlider_.getValue()));
+                g.stretchIntervalMs_ = clampStretchIntervalMs(g.stretchWindowMs_, g.stretchIntervalMs_);
+                intervalSlider_.setValue(g.stretchIntervalMs_, dontSendNotification);
+            };
+            intervalSlider_.onValueChange = [this]()
+            {
+                auto& g = owner_->dataSource_->global_;
+                g.stretchIntervalMs_ = clampStretchIntervalMs(g.stretchWindowMs_,
+                    static_cast<int>(intervalSlider_.getValue()));
+                intervalSlider_.setValue(g.stretchIntervalMs_, dontSendNotification);
+            };
+
+            resetButton_.setButtonText(CharPointer_UTF8("\xe3\x83\xaa\xe3\x82\xbb\xe3\x83\x83\xe3\x83\x88")); // リセット
+            resetButton_.setLookAndFeel(&owner_->simpleTextButtonLaf_);
+            resetButton_.onClick = [this]()
+            {
+                auto& g = owner_->dataSource_->global_;
+                g.stretchWindowMs_ = kStretchWindowMsDefault;
+                g.stretchIntervalMs_ = kStretchIntervalMsDefault;
+                windowSlider_.setValue(g.stretchWindowMs_, dontSendNotification);
+                intervalSlider_.setValue(g.stretchIntervalMs_, dontSendNotification);
+                owner_->applyStretchSettings();
+            };
+            addAndMakeVisible(resetButton_);
+        }
+
+        ~StretchSettingsComponent() override
+        {
+            resetButton_.setLookAndFeel(nullptr);
+        }
+
+        void getIdealSize(int& idealWidth, int& idealHeight) override
+        {
+            idealWidth = 340;
+            idealHeight = 118;
+        }
+
+        void resized() override
+        {
+            auto area = getLocalBounds().reduced(10, 6);
+            auto windowRow = area.removeFromTop(34);
+            windowLabel_.setBounds(windowRow.removeFromLeft(44));
+            windowSlider_.setBounds(windowRow);
+            auto intervalRow = area.removeFromTop(34);
+            intervalLabel_.setBounds(intervalRow.removeFromLeft(44));
+            intervalSlider_.setBounds(intervalRow);
+            resetButton_.setBounds(area.removeFromBottom(26).removeFromRight(90));
+        }
+
+        MainComponent* owner_;
+        Label windowLabel_, intervalLabel_;
+        Slider windowSlider_, intervalSlider_;
+        TextButton resetButton_;
+    };
+
+    PopupMenu menu;
+    menu.addCustomItem(1, std::make_unique<StretchSettingsComponent>(this));
+    menu.showMenuAsync(PopupMenu::Options().withTargetComponent(stretchSettingsButton_.get()),
+                       [this](int) { applyStretchSettings(); });
 }
 
 void MainComponent::loadPrevSong()
