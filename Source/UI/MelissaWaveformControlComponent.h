@@ -56,6 +56,9 @@ private:
     // When the user scrolls the zoomed view manually, stop following the
     // playing position until the next seek / zoom / song change.
     bool followPlaying_ = true;
+    // Playback state at the previous setPlayPosition() tick, used to tell
+    // a seek while paused apart from manual scrolling while paused.
+    bool wasPlaying_ = false;
     void applyViewRange();
     void scrollViewBy(float deltaRatio);
     void zoomAround(float xRatio, float spanFactor);

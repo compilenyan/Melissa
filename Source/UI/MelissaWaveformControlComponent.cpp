@@ -424,21 +424,25 @@ void MelissaWaveformControlComponent::resized()
 
 void MelissaWaveformControlComponent::setPlayPosition(float ratio)
 {
+    const float previousRatio = playingPosRatio_;
     playingPosRatio_ = ratio;
     waveformView_->setPlayPosition(ratio);
     // Follow the playing position when it leaves the zoomed view, unless
-    // the user scrolled away manually. A seek while paused/stopped always
-    // brings the view back to the playing position.
+    // the user scrolled away manually. This is called from a 100 ms timer
+    // even while paused/stopped, so "not playing" alone must not snap the
+    // view back: that made manual scrolling impossible whenever the play
+    // head crossed an edge of the zoomed view while paused. Only an actual
+    // position change between two paused ticks (a seek) brings the view
+    // back to the playing position.
+    const bool isPlaying = (MelissaModel::getInstance()->getPlaybackStatus() == kPlaybackStatus_Playing);
+    const bool seekedWhilePaused = (!isPlaying && !wasPlaying_ && ratio != previousRatio);
+    wasPlaying_ = isPlaying;
     const bool outsideView = (ratio < viewStartRatio_ || viewStartRatio_ + viewSpanRatio_ < ratio);
-    if (viewSpanRatio_ < 1.f && outsideView)
+    if (viewSpanRatio_ < 1.f && outsideView && (followPlaying_ || seekedWhilePaused))
     {
-        const bool isPlaying = (MelissaModel::getInstance()->getPlaybackStatus() == kPlaybackStatus_Playing);
-        if (followPlaying_ || !isPlaying)
-        {
-            followPlaying_ = true;
-            viewStartRatio_ = ratio - viewSpanRatio_ * 0.5f;
-            applyViewRange();
-        }
+        followPlaying_ = true;
+        viewStartRatio_ = ratio - viewSpanRatio_ * 0.5f;
+        applyViewRange();
     }
 }
 
