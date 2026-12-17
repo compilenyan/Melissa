@@ -38,10 +38,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          cp artifact/Melissa_Lite_mod.zip Melissa_Lite_v1.zip
           gh release upload melissa-mod-v1 \
-            artifact/Melissa_Lite_mod.zip \
+            Melissa_Lite_v1.zip \
             --repo "$GITHUB_REPOSITORY" \
             --clobber
+          gh release delete-asset melissa-mod-v1 Melissa_Lite_mod.zip \
+            --repo "$GITHUB_REPOSITORY" --yes || true
           gh release view melissa-mod-v1 --repo "$GITHUB_REPOSITORY"
 
   rebuild-v2-from-tag:
@@ -89,15 +92,17 @@ jobs:
       - name: Package .app as zip
         run: |
           APP=$(find . -name "Melissa Lite.app" -type d | head -n 1)
-          ditto -c -k --keepParent "$APP" Melissa_Lite_mod.zip
-          ls -lh Melissa_Lite_mod.zip
+          ditto -c -k --keepParent "$APP" Melissa_Lite_v2.zip
+          ls -lh Melissa_Lite_v2.zip
 
       - name: Upload zip to release melissa-mod-v2
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release upload melissa-mod-v2 \
-            Melissa_Lite_mod.zip \
+            Melissa_Lite_v2.zip \
             --repo "$GITHUB_REPOSITORY" \
             --clobber
+          gh release delete-asset melissa-mod-v2 Melissa_Lite_mod.zip \
+            --repo "$GITHUB_REPOSITORY" --yes || true
           gh release view melissa-mod-v2 --repo "$GITHUB_REPOSITORY"
