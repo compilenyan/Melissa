@@ -672,7 +672,7 @@ void MainComponent::createUI()
 #endif
 
         resetButton_ = make_unique<TextButton>();
-        resetButton_->setButtonText("Reset");
+        resetButton_->setButtonText(CharPointer_UTF8("\xe3\x83\xaa\xe3\x82\xbb\xe3\x83\x83\xe3\x83\x88")); // リセット
         resetButton_->setTooltip(TRANS("tooltip_loop_reset"));
         resetButton_->onClick = [this]() { resetLoop(); };
         resetButton_->setLookAndFeel(&simpleTextButtonLaf_);
