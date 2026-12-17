@@ -1,4 +1,4 @@
-# Melissa Lite 改造版（非公式フォーク）
+# Melissa Lite v2（改造版・非公式フォーク）
 
 > **これは [mosynthkey/Melissa](https://github.com/mosynthkey/Melissa) v3.2.0 Lite をベースにした非公式フォーク改造版です。** 本家とは関係ありません。耳コピ練習用に、以下の改造を加えています。
 >
@@ -12,7 +12,7 @@
 > - 設定ファイルを本家と分離（`~/Library/Application Support/MelissaMod/Settings.json`）
 > - macOS Catalina (10.15) 以降・Intel (x86_64) 対応
 >
-> ダウンロードは [Releases](https://github.com/compilenyan/Melissa/releases/tag/melissa-mod-v1) から。未署名アプリのため、初回起動は右クリック→「開く」で起動してください。
+> ダウンロードは [Melissa Lite v2](https://github.com/compilenyan/Melissa/releases/tag/melissa-mod-v2) から。未署名アプリのため、初回起動は右クリック→「開く」で起動してください。旧版 [v1](https://github.com/compilenyan/Melissa/releases/tag/melissa-mod-v1) も残しています。
 >
 > 以下は本家 Melissa の README です（出典: mosynthkey/Melissa）。
 
