@@ -11,6 +11,8 @@ name: Fix release assets to match tags (v1 restore / v2 rebuild from tag)
 # Release melissa-mod-v2 (tag = 74d703c) shipped a zip built at b5c9865
 # (diff is README only); rebuild from the tag itself so they match exactly.
 # It only runs when this file itself changes.
+# Final run: tag melissa-mod-v2 now points at 4c959c2 (Loop Reset label
+# unified to katakana); rebuild v2 from the tag so source and zip match.
 on:
   push:
     branches: [melissa-mod]
