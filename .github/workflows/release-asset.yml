@@ -1,9 +1,9 @@
-name: Attach build artifact to release melissa-mod-v1
+name: Attach build artifact to release melissa-mod-v2
 
 # One-off helper: the PAT used for API pushes cannot upload release assets
 # (uploads.github.com is outside its allowed hosts), so this workflow uses
 # the built-in GITHUB_TOKEN to copy the already-built artifact from run
-# 50104184919 onto the melissa-mod-v1 release. It only runs when this file
+# 50107210549 onto the melissa-mod-v2 release. It only runs when this file
 # itself changes, so later pushes do not touch the release.
 on:
   push:
@@ -18,22 +18,22 @@ jobs:
   attach:
     runs-on: ubuntu-latest
     steps:
-      - name: Download artifact from build run 50104184919
+      - name: Download artifact from build run 50107210549
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh run download 50104184919 \
+          gh run download 50107210549 \
             --repo "$GITHUB_REPOSITORY" \
             --name Melissa_Lite_mod \
             --dir artifact
           ls -lh artifact
 
-      - name: Upload zip to release melissa-mod-v1
+      - name: Upload zip to release melissa-mod-v2
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release upload melissa-mod-v1 \
+          gh release upload melissa-mod-v2 \
             artifact/Melissa_Lite_mod.zip \
             --repo "$GITHUB_REPOSITORY" \
             --clobber
-          gh release view melissa-mod-v1 --repo "$GITHUB_REPOSITORY"
+          gh release view melissa-mod-v2 --repo "$GITHUB_REPOSITORY"
