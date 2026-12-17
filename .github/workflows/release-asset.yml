@@ -1,10 +1,16 @@
-name: Attach build artifact to release melissa-mod-v2
+name: Fix release assets to match tags (v1 restore / v2 rebuild from tag)
 
 # One-off helper: the PAT used for API pushes cannot upload release assets
 # (uploads.github.com is outside its allowed hosts), so this workflow uses
-# the built-in GITHUB_TOKEN to copy the already-built artifact from run
-# 50107210549 onto the melissa-mod-v2 release. It only runs when this file
-# itself changes, so later pushes do not touch the release.
+# the built-in GITHUB_TOKEN.
+#
+# Why: release melissa-mod-v1 (tag = a211dfd) had its zip overwritten by a
+# later waveform-fix build (edc118c), so the Source code snapshot and the
+# installer in the same release frame did not match. Restore the original
+# v1 zip from build run 49771514662, which was built at the tag commit.
+# Release melissa-mod-v2 (tag = 74d703c) shipped a zip built at b5c9865
+# (diff is README only); rebuild from the tag itself so they match exactly.
+# It only runs when this file itself changes.
 on:
   push:
     branches: [melissa-mod]
@@ -15,25 +21,83 @@ permissions:
   contents: write
 
 jobs:
-  attach:
+  restore-v1:
     runs-on: ubuntu-latest
     steps:
-      - name: Download artifact from build run 50107210549
+      - name: Download original v1 artifact from build run 49771514662
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh run download 50107210549 \
+          gh run download 49771514662 \
             --repo "$GITHUB_REPOSITORY" \
             --name Melissa_Lite_mod \
             --dir artifact
           ls -lh artifact
+
+      - name: Restore original zip onto release melissa-mod-v1
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload melissa-mod-v1 \
+            artifact/Melissa_Lite_mod.zip \
+            --repo "$GITHUB_REPOSITORY" \
+            --clobber
+          gh release view melissa-mod-v1 --repo "$GITHUB_REPOSITORY"
+
+  rebuild-v2-from-tag:
+    runs-on: macos-26-intel
+    steps:
+      - name: Checkout tag melissa-mod-v2
+        uses: actions/checkout@v4
+        with:
+          ref: melissa-mod-v2
+
+      - name: Show checked out commit
+        run: git rev-parse HEAD
+
+      - name: Fetch submodules (SoundTouch / json)
+        run: |
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git submodule update --init Submodule/soundtouch Submodule/json
+
+      - name: Fetch JUCE 7.0.12 into ~/Develop/JUCE
+        run: |
+          mkdir -p ~/Develop
+          git clone --depth 1 --branch 7.0.12 https://github.com/juce-framework/JUCE.git ~/Develop/JUCE
+
+      - name: Build Melissa Lite (x86_64, macOS 10.15+)
+        run: |
+          xcodebuild \
+            -project "Melissa/Builds_Lite/MacOSX/Melissa Lite.xcodeproj" \
+            -scheme "Melissa Lite - App" \
+            -configuration Release \
+            -derivedDataPath build \
+            ARCHS=x86_64 \
+            ONLY_ACTIVE_ARCH=NO \
+            MACOSX_DEPLOYMENT_TARGET=10.15 \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Verify architecture and minimum macOS version
+        run: |
+          APP=$(find . -name "Melissa Lite.app" -type d | head -n 1)
+          echo "App: $APP"
+          BIN="$APP/Contents/MacOS/Melissa Lite"
+          lipo -info "$BIN"
+          otool -l "$BIN" | grep -A 3 "LC_BUILD_VERSION" || otool -l "$BIN" | grep -A 3 "LC_VERSION_MIN_MACOSX"
+
+      - name: Package .app as zip
+        run: |
+          APP=$(find . -name "Melissa Lite.app" -type d | head -n 1)
+          ditto -c -k --keepParent "$APP" Melissa_Lite_mod.zip
+          ls -lh Melissa_Lite_mod.zip
 
       - name: Upload zip to release melissa-mod-v2
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release upload melissa-mod-v2 \
-            artifact/Melissa_Lite_mod.zip \
+            Melissa_Lite_mod.zip \
             --repo "$GITHUB_REPOSITORY" \
             --clobber
           gh release view melissa-mod-v2 --repo "$GITHUB_REPOSITORY"
