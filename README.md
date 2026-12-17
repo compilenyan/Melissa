@@ -1,6 +1,6 @@
-# Melissa Lite v2（改造版・非公式フォーク）
+# Melissa Lite v2
 
-> **これは [mosynthkey/Melissa](https://github.com/mosynthkey/Melissa) v3.2.0 Lite をベースにした非公式フォーク改造版です。** 本家とは関係ありません。耳コピ練習用に、以下の改造を加えています。
+> **これは [mosynthkey/Melissa](https://github.com/mosynthkey/Melissa) v3.2.0 をベースにしたフォークです。** 耳コピ練習用に、以下の変更を加えています。
 >
 > - 再生速度の下限を 20% → **5%** に変更（プリセット 5/10/15/25/30% 追加）
 > - 時間伸縮エンジンを SoundTouch から **Signalsmith Stretch**（位相ボコーダ方式）に差し替え（低速再生時の周期的な途切れ解消、エクスポート側も同様）
@@ -27,7 +27,7 @@
 <a href="https://mosynthkey.github.io/Melissa/index_en.html">English</a> / <a href="https://mosynthkey.github.io/Melissa/index.html">日本語</a></div>
 
 ## Manual
-本家 Melissa のマニュアルです。改造版で追加・変更した機能（速度5%、12バンドEQ、波形ズーム等）は含まれていません。
+本家 Melissa のマニュアルです。この版で追加・変更した機能（速度5%、12バンドEQ、波形ズーム等）は含まれていません。
 - [English](https://github.com/mosynthkey/Melissa/wiki/Manual-(English))
 - [日本語](https://github.com/mosynthkey/Melissa/wiki/Manual-(Japanese))
 
@@ -44,13 +44,13 @@ git submodule update --init
 
 
 ## Libraries
-改造版（Lite構成）で使用しているライブラリです。
+この版で使用しているライブラリです。
 - [JUCE](https://juce.com)
 - [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch)（時間伸縮・ピッチシフト）
 - [SoundTouch](https://www.surina.net/soundtouch/)（BPM検出のみ）
 - [nlohmann/json](https://github.com/nlohmann/json)
 
-※ 本家で音源分離に使う spleeterpp / spleet / TensorFlow for C / Eigen は、Lite構成のため改造版では使用していません。
+※ 本家で音源分離に使う spleeterpp / spleet / TensorFlow for C / Eigen は、この版では使用していません。
 
 ## License
 [LGPL-2.1 (c) 2024 Masaki Ono](LICENSE)
